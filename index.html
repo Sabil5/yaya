@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1b2d">
+<title>YaYa</title>
+<style>
+/* YaYa — licence MIT. Un seul fichier, aucune dépendance, aucun serveur.
+   Les clés restent dans le navigateur du téléphone (localStorage). */
+:root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--ink:#0f1b2d;--mut:#5b6b80;--acc:#2f7cf6;--me:#2f7cf6;--line:#dde3ea;--code:#eef1f5;--bad:#e5484d;--ok:#2fa36b}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1b2d;--card:#16263d;--ink:#e8eef6;--mut:#93a4bb;--me:#2f6fd8;--line:#243650;--code:#0b1524}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+header{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{font-size:18px;margin:0;flex:1}
+select,input,textarea,button{font:inherit;font-size:16px;color:inherit}
+select,input,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+button{min-height:44px;border:0;border-radius:10px;padding:0 14px;background:var(--line);cursor:pointer}
+button.pri{background:var(--acc);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+#bar{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#bar select{flex:1 1 140px}
+#bar label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
+#log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:var(--me);color:#fff;border-bottom-right-radius:4px}
+.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.a small{display:block;color:var(--mut);font-size:13px;margin-top:6px}
+.err{border-color:var(--bad)}
+pre{background:var(--code);padding:10px;border-radius:8px;overflow-x:auto;white-space:pre}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px}
+#empty{margin:auto;text-align:center;color:var(--mut);max-width:320px}
+form#f{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
+#q{flex:1;resize:none;max-height:140px}
+#keys{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 14px 40px;display:none;z-index:5}
+#keys.on{display:block}
+.p{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.p h3{margin:0 0 4px;font-size:16px;display:flex;gap:8px;align-items:center}
+.p p{margin:0 0 8px;font-size:14px;color:var(--mut)}
+.p a{color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.row input{flex:1 1 160px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dot.on{background:var(--ok)}
+.st{font-size:13px;color:var(--mut);margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>YaYa</h1>
+  <button id="new" aria-label="Nouvelle conversation">Nouveau</button>
+  <button id="openKeys" class="pri">Clés</button>
+</header>
+<div id="bar">
+  <select id="prov" aria-label="Fournisseur"></select>
+  <label><input type="checkbox" id="auto"> Bascule auto</label>
+</div>
+<main id="log"><div id="empty"><p><b>Bienvenue.</b> Ajoute au moins une clé API gratuite avec le bouton <b>Clés</b>, puis pose ta question.</p></div></main>
+<form id="f">
+  <textarea id="q" rows="1" placeholder="Écris ton message…" aria-label="Message"></textarea>
+  <button class="pri" id="send">Envoyer</button>
+</form>
+
+<section id="keys" aria-label="Clés API">
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <h2 style="margin:0">Mes 10 clés gratuites</h2>
+    <button id="closeKeys" class="pri">Terminé</button>
+  </div>
+  <p style="color:var(--mut);font-size:14px">Les clés sont enregistrées uniquement sur cet appareil. Le modèle est modifiable : les noms changent souvent chez les fournisseurs.</p>
+  <label style="display:block;margin:10px 0 4px">Instruction système (facultatif)</label>
+  <textarea id="sys" rows="2" style="width:100%" placeholder="Ex. : Réponds en français, de façon concise."></textarea>
+  <div id="plist"></div>
+  <div class="row"><button id="wipe">Effacer toutes les clés</button></div>
+</section>
+
+<script>
+{
+const P=[
+ {id:'gemini',n:'Google Gemini',u:'https://generativelanguage.googleapis.com/v1beta/openai',m:'gemini-2.5-flash',k:'https://aistudio.google.com/apikey',d:'Le plus généreux en volume. Clé gratuite sans carte bancaire.'},
+ {id:'groq',n:'Groq',u:'https://api.groq.com/openai/v1',m:'llama-3.3-70b-versatile',k:'https://console.groq.com/keys',d:'Très rapide. Modèles open source (Llama, GPT-OSS, Qwen).'},
+ {id:'openrouter',n:'OpenRouter',u:'https://openrouter.ai/api/v1',m:'meta-llama/llama-3.3-70b-instruct:free',k:'https://openrouter.ai/keys',d:'Des dizaines de modèles « :free » avec une seule clé.'},
+ {id:'mistral',n:'Mistral (FR)',u:'https://api.mistral.ai/v1',m:'mistral-small-latest',k:'https://console.mistral.ai/api-keys',d:'Hébergé en France. Offre gratuite « Experiment ».'},
+ {id:'cerebras',n:'Cerebras',u:'https://api.cerebras.ai/v1',m:'gpt-oss-120b',k:'https://cloud.cerebras.ai',d:'Inférence ultra-rapide, gros quota journalier.'},
+ {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'meta/Llama-3.3-70B-Instruct',k:'https://github.com/settings/tokens',d:'Un jeton GitHub (droit « models:read ») suffit.'},
+ {id:'hf',n:'Hugging Face',u:'https://router.huggingface.co/v1',m:'meta-llama/Llama-3.3-70B-Instruct',k:'https://huggingface.co/settings/tokens',d:'Routeur vers de nombreux modèles ouverts ; petit crédit mensuel.'},
+ {id:'cohere',n:'Cohere',u:'https://api.cohere.ai/compatibility/v1',m:'command-a-03-2025',k:'https://dashboard.cohere.com/api-keys',d:'Clé d’essai gratuite, usage non commercial.'},
+ {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'Meta-Llama-3.3-70B-Instruct',k:'https://cloud.sambanova.ai/apis',d:'Modèles Llama et DeepSeek rapides.'},
+ {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'meta/llama-3.3-70b-instruct',k:'https://build.nvidia.com',d:'Catalogue de modèles ouverts. Peut être bloqué par le navigateur (CORS).'}
+];
+const S={get(k,d){try{const v=localStorage.getItem('ial_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ial_'+k,JSON.stringify(v))}catch(e){}}};
+let cfg=S.get('cfg',{}),hist=S.get('hist',[]),busy=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const C=id=>cfg[id]||(cfg[id]={key:'',model:P.find(p=>p.id===id).m});
+const ready=()=>P.filter(p=>C(p.id).key);
+
+function md(t){
+  const parts=esc(t).split(/```/);
+  return parts.map((s,i)=>i%2?'<pre><code>'+s.replace(/^[\w-]*\n/,'')+'</code></pre>'
+    :s.replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')).join('');
+}
+function renderProv(){
+  const r=ready(),cur=S.get('prov','');
+  $('prov').innerHTML=r.length?r.map(p=>`<option value="${p.id}">${esc(p.n)} · ${esc(C(p.id).model)}</option>`).join(''):'<option value="">Aucune clé configurée</option>';
+  if(r.some(p=>p.id===cur))$('prov').value=cur;
+}
+function renderKeys(){
+  $('plist').innerHTML=P.map((p,i)=>`<div class="p"><h3><span class="dot ${C(p.id).key?'on':''}"></span>${i+1}. ${esc(p.n)}</h3>
+  <p>${esc(p.d)} <a href="${p.k}" target="_blank" rel="noopener">Obtenir la clé</a></p>
+  <div class="row"><input type="password" data-k="${p.id}" placeholder="Colle ta clé ici" value="${esc(C(p.id).key)}" autocomplete="off"></div>
+  <div class="row"><input data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button data-t="${p.id}">Tester</button><button data-l="${p.id}">Modèles</button></div>
+  <div class="st" id="st_${p.id}"></div></div>`).join('');
+}
+function save(){S.set('cfg',cfg);renderProv()}
+function renderLog(){
+  if(!hist.length){$('log').innerHTML=$('log').dataset.empty||$('log').innerHTML;return}
+  $('log').innerHTML=hist.map(h=>`<div class="m ${h.role==='user'?'u':'a'}${h.err?' err':''}">${h.role==='user'?esc(h.content):md(h.content)}${h.via?`<small>${esc(h.via)}</small>`:''}</div>`).join('');
+  $('log').scrollTop=1e9;
+}
+async function call(p,msgs,onTok){
+  const c=C(p.id);
+  const r=await fetch(p.u+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model,messages:msgs,stream:true})});
+  if(!r.ok){let t='';try{t=(await r.text()).slice(0,300)}catch(e){}throw new Error('HTTP '+r.status+' '+t)}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='';
+  for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+    const lines=buf.split('\n');buf=lines.pop();
+    for(const l of lines){const s=l.trim();if(!s.startsWith('data:'))continue;const d=s.slice(5).trim();if(d==='[DONE]')continue;
+      try{const j=JSON.parse(d);const tok=j.choices?.[0]?.delta?.content||'';if(tok){out+=tok;onTok(out)}}catch(e){}}}
+  if(!out)throw new Error('Réponse vide');
+  return out;
+}
+async function send(text){
+  if(busy||!text.trim())return;
+  const r=ready();if(!r.length){$('keys').classList.add('on');return}
+  busy=true;$('send').disabled=true;
+  hist.push({role:'user',content:text});
+  const ans={role:'assistant',content:'…'};hist.push(ans);renderLog();
+  const sys=S.get('sys','').trim();
+  const id='Ton nom est YaYa. Si on te demande ton nom ou qui tu es, réponds que tu t’appelles YaYa.';
+  const msgs=[{role:'system',content:id+(sys?'\n'+sys:'')}].concat(hist.slice(0,-1).filter(h=>!h.err).map(h=>({role:h.role,content:h.content})).slice(-20));
+  const first=r.find(p=>p.id===$('prov').value)||r[0];
+  const order=$('auto').checked?[first,...r.filter(p=>p!==first)]:[first];
+  const errs=[];
+  for(const p of order){
+    try{
+      ans.content='…';ans.err=false;
+      ans.content=await call(p,msgs,t=>{ans.content=t;const el=$('log').lastElementChild;if(el){el.innerHTML=md(t);$('log').scrollTop=1e9}});
+      ans.via=p.n+' · '+C(p.id).model+(errs.length?' (après '+errs.length+' échec·s)':'');errs.length=0;break;
+    }catch(e){errs.push(p.n+' : '+(e.message.includes('Failed to fetch')||e.name==='TypeError'?'bloqué par le navigateur (CORS) ou hors ligne':e.message))}
+  }
+  if(errs.length){ans.err=true;ans.content='Erreur\n'+errs.join('\n');ans.via=''}
+  S.set('hist',hist);renderLog();busy=false;$('send').disabled=false;
+}
+async function test(id){
+  const p=P.find(x=>x.id===id),st=$('st_'+id);st.textContent='Test en cours…';
+  try{const t=await call(p,[{role:'user',content:'Réponds juste : OK'}],()=>{});st.textContent='✓ Fonctionne : '+t.slice(0,60)}
+  catch(e){st.textContent='✗ '+e.message.slice(0,200)}
+}
+async function models(id){
+  const p=P.find(x=>x.id===id),st=$('st_'+id);st.textContent='Chargement…';
+  try{const r=await fetch(p.u+'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();const ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(Boolean);
+    st.textContent=ids.length?'Disponibles : '+ids.slice(0,40).join(', '):'Aucun modèle listé';}
+  catch(e){st.textContent='Liste indisponible ('+e.message+') — consulte la doc du fournisseur.'}
+}
+$('log').dataset.empty=$('log').innerHTML;
+$('plist').addEventListener('input',e=>{const t=e.target;if(t.dataset.k){C(t.dataset.k).key=t.value.trim();t.closest('.p').querySelector('.dot').classList.toggle('on',!!t.value.trim())}if(t.dataset.m)C(t.dataset.m).model=t.value.trim();save()});
+$('plist').addEventListener('click',e=>{const b=e.target;if(b.dataset.t)test(b.dataset.t);if(b.dataset.l)models(b.dataset.l)});
+$('openKeys').onclick=()=>{renderKeys();$('keys').classList.add('on')};
+$('closeKeys').onclick=()=>{$('keys').classList.remove('on');renderProv()};
+$('wipe').onclick=()=>{if($('wipe').dataset.c){cfg={};save();renderKeys();$('wipe').textContent='Effacer toutes les clés';delete $('wipe').dataset.c}else{$('wipe').dataset.c=1;$('wipe').textContent='Appuie encore pour confirmer'}};
+$('prov').onchange=()=>S.set('prov',$('prov').value);
+$('auto').checked=S.get('auto',true);$('auto').onchange=()=>S.set('auto',$('auto').checked);
+$('sys').value=S.get('sys','');$('sys').oninput=()=>S.set('sys',$('sys').value);
+$('new').onclick=()=>{hist=[];S.set('hist',hist);renderLog()};
+$('f').onsubmit=e=>{e.preventDefault();const t=$('q').value;$('q').value='';$('q').style.height='';send(t)};
+$('q').addEventListener('input',()=>{$('q').style.height='auto';$('q').style.height=Math.min($('q').scrollHeight,140)+'px'});
+renderProv();renderLog();
+}
+</script>
+</body>
+</html>
