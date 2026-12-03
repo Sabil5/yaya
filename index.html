@@ -67,7 +67,7 @@ form#f{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bo
 
 <section id="keys" aria-label="Clés API">
   <div class="row" style="justify-content:space-between;align-items:center">
-    <h2 style="margin:0">Mes 10 clés gratuites</h2>
+    <h2 style="margin:0">Mes clés API</h2>
     <button id="closeKeys" class="pri">Terminé</button>
   </div>
   <p style="color:var(--mut);font-size:14px">Les clés sont enregistrées uniquement sur cet appareil. Le modèle est modifiable : les noms changent souvent chez les fournisseurs.</p>
@@ -80,16 +80,16 @@ form#f{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bo
 <script>
 {
 const P=[
- {id:'gemini',n:'Google Gemini',u:'https://generativelanguage.googleapis.com/v1beta/openai',m:'gemini-flash-lite-latest',k:'https://aistudio.google.com/apikey',d:'Le plus généreux en volume. Clé gratuite sans carte bancaire.'},
- {id:'groq',n:'Groq',u:'https://api.groq.com/openai/v1',m:'openai/gpt-oss-120b',k:'https://console.groq.com/keys',d:'Très rapide. Modèles open source (Llama, GPT-OSS, Qwen).'},
- {id:'openrouter',n:'OpenRouter',u:'https://openrouter.ai/api/v1',m:'meta-llama/llama-3.3-70b-instruct:free',k:'https://openrouter.ai/keys',d:'Des dizaines de modèles « :free » avec une seule clé.'},
- {id:'mistral',n:'Mistral (FR)',u:'https://api.mistral.ai/v1',m:'mistral-small-latest',k:'https://console.mistral.ai/api-keys',d:'Hébergé en France. Offre gratuite « Experiment ».'},
- {id:'cerebras',n:'Cerebras',u:'https://api.cerebras.ai/v1',m:'gpt-oss-120b',k:'https://cloud.cerebras.ai',d:'Inférence ultra-rapide, gros quota journalier.'},
- {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'meta/Llama-3.3-70B-Instruct',k:'https://github.com/settings/tokens',d:'Un jeton GitHub (droit « models:read ») suffit.'},
- {id:'hf',n:'Hugging Face',u:'https://router.huggingface.co/v1',m:'meta-llama/Llama-3.3-70B-Instruct',k:'https://huggingface.co/settings/tokens',d:'Routeur vers de nombreux modèles ouverts ; petit crédit mensuel.'},
+ {id:'gemini',n:'Google Gemini',u:'https://generativelanguage.googleapis.com/v1beta/openai',m:'gemini-flash-lite-latest',k:'https://aistudio.google.com/apikey',d:'Gratuit, sans carte bancaire. Le plus généreux.'},
+ {id:'groq',n:'Groq',u:'https://api.groq.com/openai/v1',m:'openai/gpt-oss-120b',k:'https://console.groq.com/keys',d:'Gratuit et très rapide. Modèles open source.'},
+ {id:'openrouter',n:'OpenRouter',u:'https://openrouter.ai/api/v1',m:'recursive/flint-latest:free',k:'https://openrouter.ai/keys',d:'Modèles « :free » gratuits (environ 50 requêtes par jour).'},
  {id:'cohere',n:'Cohere',u:'https://api.cohere.ai/compatibility/v1',m:'command-a-03-2025',k:'https://dashboard.cohere.com/api-keys',d:'Clé d’essai gratuite, usage non commercial.'},
- {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'Meta-Llama-3.3-70B-Instruct',k:'https://cloud.sambanova.ai/apis',d:'Modèles Llama et DeepSeek rapides.'},
- {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'meta/llama-3.3-70b-instruct',k:'https://build.nvidia.com',d:'Catalogue de modèles ouverts. Peut être bloqué par le navigateur (CORS).'}
+ {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'openai/gpt-4.1-mini',k:'https://github.com/settings/personal-access-tokens',d:'Jeton GitHub gratuit (droit Models). Peut être bloqué par le navigateur.'},
+ {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'Meta-Llama-3.3-70B-Instruct',k:'https://cloud.sambanova.ai/apis',d:'Peut être bloqué par le navigateur.'},
+ {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'meta/llama-3.3-70b-instruct',k:'https://build.nvidia.com',d:'Souvent bloqué par le navigateur (CORS).'},
+ {id:'mistral',n:'Mistral (FR)',u:'https://api.mistral.ai/v1',m:'mistral-small-latest',k:'https://console.mistral.ai/api-keys',d:'Payant : l’API demande d’activer le paiement à l’usage.'},
+ {id:'cerebras',n:'Cerebras',u:'https://api.cerebras.ai/v1',m:'qwen-3.8-27b',k:'https://cloud.cerebras.ai',d:'Demande une carte bancaire (5 $ de crédits offerts).'},
+ {id:'hf',n:'Hugging Face',u:'https://router.huggingface.co/v1',m:'openai/gpt-oss-120b',k:'https://huggingface.co/settings/tokens',d:'Demande des crédits prépayés ou l’abonnement PRO.'}
 ];
 const S={get(k,d){try{const v=localStorage.getItem('ial_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ial_'+k,JSON.stringify(v))}catch(e){}}};
 let cfg=S.get('cfg',{}),hist=S.get('hist',[]),busy=false;
@@ -111,8 +111,8 @@ function renderProv(){
 function renderKeys(){
   $('plist').innerHTML=P.map((p,i)=>`<div class="p"><h3><span class="dot ${C(p.id).key?'on':''}"></span>${i+1}. ${esc(p.n)}</h3>
   <p>${esc(p.d)} <a href="${p.k}" target="_blank" rel="noopener">Obtenir la clé</a></p>
-  <div class="row"><input type="password" data-k="${p.id}" placeholder="Colle ta clé ici" value="${esc(C(p.id).key)}" autocomplete="off"></div>
-  <div class="row"><input data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button data-t="${p.id}">Tester</button><button data-l="${p.id}">Modèles</button></div>
+  <div class="row"><input type="password" autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="Colle ta clé ici" value="${esc(C(p.id).key)}" autocomplete="off"></div>
+  <div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button data-t="${p.id}">Tester</button><button data-l="${p.id}">Modèles</button></div>
   <div class="st" id="st_${p.id}"></div></div>`).join('');
 }
 function save(){S.set('cfg',cfg);renderProv()}
@@ -163,7 +163,8 @@ async function test(id){
 async function models(id){
   const p=P.find(x=>x.id===id),st=$('st_'+id);st.textContent='Chargement…';
   try{const r=await fetch(p.u+'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
-    const j=await r.json();const ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(Boolean);
+    const j=await r.json();let ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(Boolean);
+    if(id==='openrouter'){const f=ids.filter(x=>x.endsWith(':free'));if(f.length)ids=f}
     st.textContent=ids.length?'Disponibles : '+ids.slice(0,40).join(', '):'Aucun modèle listé';}
   catch(e){st.textContent='Liste indisponible ('+e.message+') — consulte la doc du fournisseur.'}
 }
