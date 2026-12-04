@@ -946,7 +946,7 @@ async function cfTest(){
   cfSt('Test en cours…');
   try{const r=await fetch(cf.url+'/');const j=await r.json();if(!j.ok)throw new Error('réponse inattendue');
     if(!['2.0','2.1'].includes(j.version)){cfSt('⚠ Relais en ancienne version : recolle le nouveau worker.js dans Cloudflare.');return}
-    cfSt((j.synchro?'✓ Relais 2.0 OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée (KV ou secret manquant).')+(j.workersAI?' Workers AI prêt.':' Workers AI : liaison AI absente.')+(j.recherche?' Recherche web prête.':' Recherche web : secret TAVILY_KEY absent.'))}
+    cfSt((j.synchro?'✓ Relais '+j.version+' OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée (KV ou secret manquant).')+(j.workersAI?' Workers AI prêt.':' Workers AI : liaison AI absente.')+(j.recherche?' Recherche web prête.':' Recherche web : secret TAVILY_KEY absent.'))}
   catch(e){cfSt('✗ Relais injoignable : vérifie l’adresse ('+e.message+')')}
 }
 function cfSave(){
