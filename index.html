@@ -73,6 +73,17 @@ form#f{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bo
   <p style="color:var(--mut);font-size:14px">Les clés sont enregistrées uniquement sur cet appareil. Le modèle est modifiable : les noms changent souvent chez les fournisseurs.</p>
   <label style="display:block;margin:10px 0 4px">Instruction système (facultatif)</label>
   <textarea id="sys" rows="2" style="width:100%" placeholder="Ex. : Réponds en français, de façon concise."></textarea>
+  <div class="p" id="cfbox">
+    <h3><span class="dot" id="cfdot"></span>Relais Cloudflare</h3>
+    <p>Débloque GitHub Models, SambaNova et NVIDIA, et synchronise tes conversations entre tes appareils.</p>
+    <label for="cfurl" style="font-size:14px">Adresse du relais</label>
+    <div class="row"><input id="cfurl" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://yaya-relais.xxx.workers.dev"></div>
+    <label for="cfcode" style="font-size:14px;display:block;margin-top:8px">Code de synchro</label>
+    <div class="row"><input id="cfcode" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Le même sur tous tes appareils"><button id="cfgen" type="button">Générer</button></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:8px"><input type="checkbox" id="cfkeys"> Synchroniser aussi mes clés API</label>
+    <div class="row"><button id="cftest" type="button">Tester le relais</button><button id="cfpush" type="button">Envoyer vers le cloud</button><button id="cfpull" type="button">Récupérer du cloud</button></div>
+    <div class="st" id="cfst"></div>
+  </div>
   <div id="plist"></div>
   <div class="row"><button id="wipe">Effacer toutes les clés</button></div>
 </section>
@@ -84,9 +95,9 @@ const P=[
  {id:'groq',n:'Groq',u:'https://api.groq.com/openai/v1',m:'openai/gpt-oss-120b',k:'https://console.groq.com/keys',d:'Gratuit et très rapide. Modèles open source.'},
  {id:'openrouter',n:'OpenRouter',u:'https://openrouter.ai/api/v1',m:'recursive/flint-latest:free',k:'https://openrouter.ai/keys',d:'Modèles « :free » gratuits (environ 50 requêtes par jour).'},
  {id:'cohere',n:'Cohere',u:'https://api.cohere.ai/compatibility/v1',m:'command-a-03-2025',k:'https://dashboard.cohere.com/api-keys',d:'Clé d’essai gratuite, usage non commercial.'},
- {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'openai/gpt-4.1-mini',k:'https://github.com/settings/personal-access-tokens',d:'Jeton GitHub gratuit (droit Models). Peut être bloqué par le navigateur.'},
- {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'Meta-Llama-3.3-70B-Instruct',k:'https://cloud.sambanova.ai/apis',d:'Peut être bloqué par le navigateur.'},
- {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'meta/llama-3.3-70b-instruct',k:'https://build.nvidia.com',d:'Souvent bloqué par le navigateur (CORS).'},
+ {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'openai/gpt-4.1-mini',k:'https://github.com/settings/personal-access-tokens',d:'Jeton GitHub gratuit (droit Models). Passe par ton relais Cloudflare.',r:1},
+ {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'Meta-Llama-3.3-70B-Instruct',k:'https://cloud.sambanova.ai/apis',d:'Passe par ton relais Cloudflare.',r:1},
+ {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'meta/llama-3.3-70b-instruct',k:'https://build.nvidia.com',d:'Passe par ton relais Cloudflare.',r:1},
  {id:'mistral',n:'Mistral (FR)',u:'https://api.mistral.ai/v1',m:'mistral-small-latest',k:'https://console.mistral.ai/api-keys',d:'Payant : l’API demande d’activer le paiement à l’usage.'},
  {id:'cerebras',n:'Cerebras',u:'https://api.cerebras.ai/v1',m:'qwen-3.8-27b',k:'https://cloud.cerebras.ai',d:'Demande une carte bancaire (5 $ de crédits offerts).'},
  {id:'hf',n:'Hugging Face',u:'https://router.huggingface.co/v1',m:'openai/gpt-oss-120b',k:'https://huggingface.co/settings/tokens',d:'Demande des crédits prépayés ou l’abonnement PRO.'}
@@ -96,7 +107,13 @@ let cfg=S.get('cfg',{}),hist=S.get('hist',[]),busy=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const C=id=>cfg[id]||(cfg[id]={key:'',model:P.find(p=>p.id===id).m});
-const ready=()=>P.filter(p=>C(p.id).key);
+const ready=()=>P.filter(p=>C(p.id).key&&(!p.r||cf.url));
+let cf=S.get('cf',{url:'',code:'',keys:false});
+const relayFor=p=>p.r&&cf.url;
+function req(p,path,opt){
+  if(!relayFor(p))return fetch(p.u+path,opt);
+  return fetch(cf.url+'/proxy',{...opt,headers:{...(opt.headers||{}),'X-Target':p.u+path}});
+}
 
 function md(t){
   const parts=esc(t).split(/```/);
@@ -115,7 +132,53 @@ function renderKeys(){
   <div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button data-t="${p.id}">Tester</button><button data-l="${p.id}">Modèles</button></div>
   <div class="st" id="st_${p.id}"></div></div>`).join('');
 }
-function save(){S.set('cfg',cfg);renderProv()}
+function save(){S.set('cfg',cfg);renderProv();touch()}
+let pushT=0,applying=false;
+const cfSt=t=>{const e=$('cfst');if(e)e.textContent=t};
+function touch(){if(applying)return;S.set('t',Date.now());clearTimeout(pushT);if(cf.url&&cf.code)pushT=setTimeout(()=>push(false),3000)}
+function payload(){
+  const models={},keys={};for(const p of P){const c=C(p.id);models[p.id]=c.model;if(c.key)keys[p.id]=c.key}
+  const d={v:1,t:S.get('t',Date.now()),hist,sys:S.get('sys',''),auto:S.get('auto',true),prov:S.get('prov',''),models};
+  if(cf.keys)d.keys=keys;return d;
+}
+async function sync(method,body){
+  const r=await fetch(cf.url+'/sync',{method,headers:{'X-Sync-Token':cf.code,'Content-Type':'application/json'},body});
+  if(!r.ok){let t='';try{t=(await r.json()).error||''}catch(e){}throw new Error(t||'HTTP '+r.status)}
+  return r.json();
+}
+async function push(manual){
+  if(!cf.url||!cf.code){if(manual)cfSt('✗ Remplis l’adresse du relais et le code de synchro.');return}
+  try{await sync('PUT',JSON.stringify(payload()));cfSt('✓ Synchronisé ('+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+')')}
+  catch(e){cfSt('✗ Envoi impossible : '+e.message)}
+}
+async function pull(force){
+  if(!cf.url||!cf.code||busy){if(force)cfSt('✗ Remplis l’adresse du relais et le code de synchro.');return}
+  try{
+    const d=await sync('GET');
+    if(!d){cfSt(force?'Le cloud est vide : appuie sur « Envoyer vers le cloud ».':'');if(!force)push(false);return}
+    if(!force&&d.t<=S.get('t',0)){cfSt('✓ À jour');return}
+    applying=true;
+    hist=Array.isArray(d.hist)?d.hist:[];S.set('hist',hist);
+    if(typeof d.sys==='string'){S.set('sys',d.sys);$('sys').value=d.sys}
+    if(typeof d.auto==='boolean'){S.set('auto',d.auto);$('auto').checked=d.auto}
+    if(d.prov)S.set('prov',d.prov);
+    for(const p of P){const c=C(p.id);if(d.models&&d.models[p.id])c.model=d.models[p.id];if(d.keys&&d.keys[p.id])c.key=d.keys[p.id]}
+    S.set('cfg',cfg);S.set('t',d.t);renderProv();renderLog();if($('keys').classList.contains('on'))renderKeys();
+    applying=false;cfSt('✓ Récupéré depuis le cloud');
+  }catch(e){applying=false;cfSt('✗ Récupération impossible : '+e.message)}
+}
+async function cfTest(){
+  if(!cf.url){cfSt('✗ Colle d’abord l’adresse de ton relais.');return}
+  cfSt('Test en cours…');
+  try{const r=await fetch(cf.url+'/');const j=await r.json();if(!j.ok)throw new Error('réponse inattendue');
+    cfSt(j.synchro?'✓ Relais OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée sur Cloudflare (KV ou secret manquant).')}
+  catch(e){cfSt('✗ Relais injoignable : vérifie l’adresse ('+e.message+')')}
+}
+function cfSave(){
+  let u=$('cfurl').value.trim().replace(/\/+$/,'');if(u&&!/^https?:\/\//.test(u))u='https://'+u;
+  cf={url:u,code:$('cfcode').value.trim(),keys:$('cfkeys').checked};S.set('cf',cf);
+  $('cfdot').classList.toggle('on',!!cf.url);renderProv();
+}
 function renderLog(){
   if(!hist.length){$('log').innerHTML=$('log').dataset.empty||$('log').innerHTML;return}
   $('log').innerHTML=hist.map(h=>`<div class="m ${h.role==='user'?'u':'a'}${h.err?' err':''}">${h.role==='user'?esc(h.content):md(h.content)}${h.via?`<small>${esc(h.via)}</small>`:''}</div>`).join('');
@@ -123,7 +186,7 @@ function renderLog(){
 }
 async function call(p,msgs,onTok){
   const c=C(p.id);
-  const r=await fetch(p.u+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model,messages:msgs,stream:true})});
+  const r=await req(p,'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model,messages:msgs,stream:true})});
   if(!r.ok){let t='';try{t=(await r.text()).slice(0,300)}catch(e){}throw new Error('HTTP '+r.status+' '+t)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='';
   for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
@@ -153,16 +216,16 @@ async function send(text){
     }catch(e){errs.push(p.n+' : '+(e.message.includes('Failed to fetch')||e.name==='TypeError'?'bloqué par le navigateur (CORS) ou hors ligne':e.message))}
   }
   if(errs.length){ans.err=true;ans.content='Erreur\n'+errs.join('\n');ans.via=''}
-  S.set('hist',hist);renderLog();busy=false;$('send').disabled=false;
+  S.set('hist',hist);renderLog();busy=false;$('send').disabled=false;touch();
 }
 async function test(id){
-  const p=P.find(x=>x.id===id),st=$('st_'+id);st.textContent='Test en cours…';
+  const p=P.find(x=>x.id===id),st=$('st_'+id);if(p.r&&!cf.url){st.textContent='✗ Ajoute d’abord l’adresse de ton relais Cloudflare, en haut.';return}st.textContent='Test en cours…';
   try{const t=await call(p,[{role:'user',content:'Réponds juste : OK'}],()=>{});st.textContent='✓ Fonctionne : '+t.slice(0,60)}
   catch(e){st.textContent='✗ '+e.message.slice(0,200)}
 }
 async function models(id){
   const p=P.find(x=>x.id===id),st=$('st_'+id);st.textContent='Chargement…';
-  try{const r=await fetch(p.u+'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
+  try{if(p.r&&!cf.url)throw new Error('ajoute d’abord l’adresse de ton relais');const r=await req(p,'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();let ids=(j.data||j.models||[]).map(m=>m.id||m.name).filter(Boolean);
     if(id==='openrouter'){const f=ids.filter(x=>x.endsWith(':free'));if(f.length)ids=f}
     st.textContent=ids.length?'Disponibles : '+ids.slice(0,40).join(', '):'Aucun modèle listé';}
@@ -176,11 +239,19 @@ $('closeKeys').onclick=()=>{$('keys').classList.remove('on');renderProv()};
 $('wipe').onclick=()=>{if($('wipe').dataset.c){cfg={};save();renderKeys();$('wipe').textContent='Effacer toutes les clés';delete $('wipe').dataset.c}else{$('wipe').dataset.c=1;$('wipe').textContent='Appuie encore pour confirmer'}};
 $('prov').onchange=()=>S.set('prov',$('prov').value);
 $('auto').checked=S.get('auto',true);$('auto').onchange=()=>S.set('auto',$('auto').checked);
-$('sys').value=S.get('sys','');$('sys').oninput=()=>S.set('sys',$('sys').value);
-$('new').onclick=()=>{hist=[];S.set('hist',hist);renderLog()};
+$('sys').value=S.get('sys','');$('sys').oninput=()=>{S.set('sys',$('sys').value);touch()};
+$('new').onclick=()=>{hist=[];S.set('hist',hist);renderLog();touch()};
 $('f').onsubmit=e=>{e.preventDefault();const t=$('q').value;$('q').value='';$('q').style.height='';send(t)};
 $('q').addEventListener('input',()=>{$('q').style.height='auto';$('q').style.height=Math.min($('q').scrollHeight,140)+'px'});
-renderProv();renderLog();
+$('cfurl').value=cf.url;$('cfcode').value=cf.code;$('cfkeys').checked=!!cf.keys;$('cfdot').classList.toggle('on',!!cf.url);
+for(const id of ['cfurl','cfcode'])$(id).addEventListener('change',cfSave);
+$('cfkeys').onchange=()=>{cfSave();touch()};
+$('cfgen').onclick=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);$('cfcode').value=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');$('cfcode').type='text';cfSave();cfSt('Code généré. Copie-le : tu dois le coller dans Cloudflare (secret SYNC_TOKEN) et sur ton autre appareil.')};
+$('cftest').onclick=()=>{cfSave();cfTest()};
+$('cfpush').onclick=()=>{cfSave();push(true)};
+$('cfpull').onclick=()=>{cfSave();pull(true)};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull(false)});
+renderProv();renderLog();pull(false);
 }
 </script>
 </body>
