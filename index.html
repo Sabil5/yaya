@@ -172,6 +172,7 @@ textarea.full{width:100%}
     <input type="file" id="impfile" hidden accept=".zip,.json,application/zip,application/json">
     <div class="row"><button id="impGpt" type="button">Importer ChatGPT</button><button id="impClaude" type="button">Importer Claude</button></div>
     <div class="row"><button id="bkExport" type="button">Exporter une sauvegarde</button><button id="bkImport" type="button">Restaurer une sauvegarde</button></div>
+    <div class="row"><button id="trainExport" type="button">🎓 Exporter pour l’entraînement</button></div>
     <div class="st" id="impst"></div>
   </div>
 
@@ -190,6 +191,7 @@ const P=[
  {id:'openrouter',n:'OpenRouter',u:'https://openrouter.ai/api/v1',m:'recursive/flint-latest:free',k:'https://openrouter.ai/keys',d:'Modèles « :free » gratuits (environ 50 requêtes par jour).'},
  {id:'cohere',n:'Cohere',u:'https://api.cohere.ai/compatibility/v1',m:'command-a-03-2025',k:'https://dashboard.cohere.com/api-keys',d:'Clé d’essai gratuite, usage non commercial.'},
  {id:'zai',n:'Z.ai (GLM)',u:'https://api.z.ai/api/paas/v4',m:'glm-4.7-flash',k:'https://z.ai',d:'Modèles Flash gratuits uniquement (glm-4.7-flash, glm-4.5-flash), souvent saturés. Clé : z.ai → API → API Keys. Passe par ton relais.',r:1},
+ {id:'lora',n:'YaYa entraînée (ton modèle)',u:'',m:'@cf/mistral/mistral-7b-instruct-v0.2-lora',k:'https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/',d:'Ton propre modèle, entraîné gratuitement sur Kaggle puis envoyé sur ton compte Cloudflare. Écris ci-dessous le nom que tu lui as donné (par exemple yaya-v1).',cfai:1,lora:1,tr:1,pay:1},
  {id:'cfai',n:'Cloudflare Workers AI',u:'',m:'@cf/zai-org/glm-4.7-flash',k:'https://developers.cloudflare.com/workers-ai/models/',d:'Sans clé, sur ton compte : 10 000 neurones gratuits par jour. Ne conserve pas et n’entraîne pas sur tes messages.',nk:1,cfai:1,tr:1},
  {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'mistralai/mistral-large-4-1t-a52b',k:'https://build.nvidia.com',d:'Gratuit, via ton relais. Grand catalogue, dont de très gros modèles.',r:1},
  {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'gpt-oss-120b',k:'https://cloud.sambanova.ai/apis',d:'Payant : demande maintenant un moyen de paiement.',r:1,pay:1},
@@ -206,7 +208,7 @@ const ORDER={
 };
 const WAIT_S=60, MAX_CTX=24000, MAX_FILE_CHARS=2000000;
 // Taille maximale (en caractères) qu'on envoie à chaque fournisseur gratuit : au-delà, les fichiers sont raccourcis.
-const CTX={gemini:800000,groq:14000,cfai:60000,cohere:150000,openrouter:60000,zai:80000,nvidia:80000};
+const CTX={lora:20000,gemini:800000,groq:14000,cfai:60000,cohere:150000,openrouter:60000,zai:80000,nvidia:80000};
 
 /* ---------------- Stockage ---------------- */
 const S={get(k,d){try{const v=localStorage.getItem('ial_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ial_'+k,JSON.stringify(v))}catch(e){}}};
@@ -425,7 +427,7 @@ async function call(p,msgs,onTok,ext){
   const onExt=()=>ac.abort('stop');if(ext){if(ext.aborted)throw new Error('arrêté');ext.addEventListener('abort',onExt)}
   try{
     arm();
-    const r=await req(p,'/chat/completions',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model,messages:msgs,stream:true})});
+    const r=await req(p,'/chat/completions',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify(p.lora?{model:c.model,messages:msgs,lora:c.key}:{model:c.model,messages:msgs,stream:true})});
     if(!r.ok){let t='';try{t=(await r.text()).slice(0,300)}catch(e){}throw new Error('HTTP '+r.status+' '+t)}
     const ct=r.headers.get('Content-Type')||'';
     if(!ct.includes('event-stream')){
@@ -853,6 +855,23 @@ async function doImport(file){
     renderList();renderLog();renderProv();schedulePush();
   }catch(e){st.textContent='✗ Import impossible : '+e.message}
 }
+function trainExport(){
+  const MAXC=6000,lines=[];let nConv=0;
+  const clip=t=>mask(String(t||''),true).text.trim();
+  for(const c of convs){
+    const ms=c.msgs.filter(m=>(m.role==='user'||m.role==='assistant')&&!m.err&&typeof m.content==='string'&&m.content.trim()&&!/^📖 Lecture complète|^\(arrêté/.test(m.content));
+    let win=[],len=0,used=false;
+    const flush=()=>{while(win.length&&win[0].role!=='user')win.shift();while(win.length&&win[win.length-1].role!=='assistant')win.pop();if(win.length>=2){lines.push(JSON.stringify({messages:win}));used=true}win=[];len=0};
+    for(const m of ms){const t=clip(m.content).slice(0,MAXC);if(!t)continue;
+      const last=win[win.length-1];if(last&&last.role===m.role){last.content+='\n\n'+t;len+=t.length;continue}
+      if(len+t.length>MAXC&&m.role==='user')flush();win.push({role:m.role,content:t});len+=t.length}
+    flush();if(used)nConv++;
+  }
+  const st=$('impst');
+  if(lines.length<20){st.textContent='✗ Seulement '+lines.length+' échanges utilisables : il en faut au moins 20 (idéalement 200 ou plus). Importe d’abord tes conversations ChatGPT ou Claude.';return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'application/jsonl'}));a.download='yaya-entrainement.jsonl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  st.textContent='✓ '+lines.length+' exemples tirés de '+nConv+' conversations. Les mots de passe, clés, IBAN, e-mails et téléphones sont masqués. Relis le fichier avant de l’envoyer sur Kaggle.';
+}
 function exportBackup(){
   const d={app:'YaYa',v:2,date:new Date().toISOString(),settings:settingsObj(),cfg,convs};
   const blob=new Blob([JSON.stringify(d)],{type:'application/json'});const a=document.createElement('a');
@@ -926,7 +945,7 @@ async function cfTest(){
   if(!cf.url){cfSt('✗ Colle d’abord l’adresse de ton relais.');return}
   cfSt('Test en cours…');
   try{const r=await fetch(cf.url+'/');const j=await r.json();if(!j.ok)throw new Error('réponse inattendue');
-    if(j.version!=='2.0'){cfSt('⚠ Relais en ancienne version : recolle le nouveau worker.js dans Cloudflare.');return}
+    if(!['2.0','2.1'].includes(j.version)){cfSt('⚠ Relais en ancienne version : recolle le nouveau worker.js dans Cloudflare.');return}
     cfSt((j.synchro?'✓ Relais 2.0 OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée (KV ou secret manquant).')+(j.workersAI?' Workers AI prêt.':' Workers AI : liaison AI absente.')+(j.recherche?' Recherche web prête.':' Recherche web : secret TAVILY_KEY absent.'))}
   catch(e){cfSt('✗ Relais injoignable : vérifie l’adresse ('+e.message+')')}
 }
@@ -947,6 +966,7 @@ function renderKeys(){
   <p>${esc(p.d)} <a href="${p.k}" target="_blank" rel="noopener">${p.cfai?'Catalogue':'Obtenir la clé'}</a></p>
   <label class="lab"><input type="checkbox" data-on="${p.id}" ${C(p.id).off?'':'checked'}> Utiliser ce fournisseur</label>
   <label class="lab"><input type="checkbox" data-tr="${p.id}" ${trusted(p)?'checked':''}> De confiance (reçoit ta mémoire et tes coordonnées)</label>
+  ${p.lora?`<div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="Nom de ton modèle entraîné (ex. yaya-v1)" value="${esc(C(p.id).key)}" autocomplete="off"></div>`:''}
   ${p.cfai?'':`<div class="row"><input type="password" autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="${p.nk?'Clé facultative':'Colle ta clé ici'}" value="${esc(C(p.id).key)}" autocomplete="off"></div>`}
   <div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button type="button" data-t="${p.id}">Tester</button><button type="button" data-l="${p.id}">Modèles</button></div>
   <div class="st" id="st_${p.id}"></div></div>`).join('');
@@ -957,6 +977,7 @@ async function test(id){
   if(p.cfai&&!(cf.url&&cf.code)){st.textContent='✗ Remplis d’abord l’adresse du relais et le code de synchro, en haut.';return}
   if(p.r&&!(cf.url&&cf.code)){st.textContent='✗ Remplis d’abord l’adresse du relais et le code de synchro, en haut.';return}
   st.textContent='Test en cours…';
+  if(p.lora&&!C(p.id).key){st.textContent='✗ Écris d’abord le nom de ton modèle entraîné.';return}
   try{const t=await call(p,[{role:'user',content:'Réponds juste : OK'}],()=>{});st.textContent='✓ Fonctionne : '+t.slice(0,60)}
   catch(e){st.textContent='✗ '+e.message.slice(0,220)}
 }
@@ -1025,7 +1046,7 @@ $('keys').addEventListener('click',e=>{const b=e.target.closest('[data-eye]');if
 $('impGpt').onclick=()=>{impKind='gpt';$('impfile').click()};
 $('impClaude').onclick=()=>{impKind='claude';$('impfile').click()};
 $('bkImport').onclick=()=>{impKind='backup';$('impfile').click()};
-$('bkExport').onclick=exportBackup;
+$('bkExport').onclick=exportBackup;$('trainExport').onclick=trainExport;
 $('impfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)doImport(f)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow(false)});
 
