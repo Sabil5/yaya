@@ -1,4 +1,4 @@
-// YaYa — relais Cloudflare (licence MIT)
+// YaYa — relais Cloudflare (licence MIT) — version 1.1
 // 1) /proxy : transmet les requêtes de YaYa aux fournisseurs qui bloquent les navigateurs
 //    (GitHub Models, SambaNova, NVIDIA). Ta clé passe par le relais mais n'y est jamais stockée.
 // 2) /sync  : garde une copie de tes conversations pour synchroniser PC et iPhone.
@@ -67,6 +67,8 @@ export default {
       if (auth) fwd.set('Authorization', auth);
       fwd.set('Content-Type', 'application/json');
       fwd.set('Accept', req.headers.get('Accept') || '*/*');
+      // Certains fournisseurs (dont GitHub) refusent les requêtes sans identifiant de programme.
+      fwd.set('User-Agent', 'YaYa-relais/1.1 (+https://github.com/Sabil5/yaya)');
 
       let upstream;
       try {
