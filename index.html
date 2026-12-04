@@ -104,7 +104,7 @@ textarea.full{width:100%}
 <main id="log"></main>
 <div id="att"></div>
 <form id="f">
-  <input type="file" id="file" multiple hidden accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.lua,.luau">
+  <input type="file" id="file" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.xlsm,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.lua,.luau,.bas,.cls,.vb">
   <button type="button" class="ico" id="attach" aria-label="Joindre un fichier">📎</button>
   <button type="button" class="ico" id="mic" aria-label="Dicter" hidden>🎤</button>
   <textarea id="q" rows="1" placeholder="Écris ton message…" aria-label="Message"></textarea>
@@ -492,11 +492,46 @@ async function addFiles(files){
     try{
       if(f.type.startsWith('image/'))pending.push({type:'image',name:f.name,data:await imgToData(f)});
       else if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))pending.push({type:'text',name:f.name,text:(await pdfText(f)).slice(0,MAX_FILE_CHARS)});
+      else if(/\.xls[xm]$/i.test(f.name))pending.push({type:'text',name:f.name,text:(await xlsxText(f)).slice(0,MAX_FILE_CHARS)});
+      else if(/\.xls$/i.test(f.name))throw new Error('ancien format Excel (.xls) : enregistre-le en .xlsx');
       else if(/\.docx$/i.test(f.name)){const fs=await unzipFind(f,/^word\/document\.xml$/);if(!fs.length)throw new Error('document Word illisible');pending.push({type:'text',name:f.name,text:docxText(fs[0].text).slice(0,MAX_FILE_CHARS)})}
       else{const t=await f.text();if(/\u0000/.test(t.slice(0,4000))||(t.slice(0,4000).match(/\uFFFD/g)||[]).length>20)throw new Error('format non pris en charge. Enregistre-le en PDF, .docx ou .txt');pending.push({type:'text',name:f.name,text:t.slice(0,MAX_FILE_CHARS)})}
     }catch(e){alertSt('Fichier « '+f.name+' » illisible : '+e.message)}
   }
   renderAtt();
+}
+async function xlsxText(file){
+  const files=await unzipFind(file,/^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/);
+  const get=n=>files.find(f=>f.name===n),X=t=>new DOMParser().parseFromString(t,'application/xml');
+  const shared=[];const ss=get('xl/sharedStrings.xml');
+  if(ss)for(const si of X(ss.text).getElementsByTagName('si'))shared.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+  const rel={};const rr=get('xl/_rels/workbook.xml.rels');
+  if(rr)for(const r of X(rr.text).getElementsByTagName('Relationship'))rel[r.getAttribute('Id')]=r.getAttribute('Target').replace(/^\/?(xl\/)?/,'');
+  let sheets=[];const wb=get('xl/workbook.xml');
+  if(wb)for(const s of X(wb.text).getElementsByTagName('sheet')){const id=s.getAttribute('r:id')||[...s.attributes].find(a=>/:id$/.test(a.name))?.value;sheets.push({name:s.getAttribute('name'),path:'xl/'+(rel[id]||'')})}
+  if(!sheets.length)sheets=files.filter(f=>/worksheets\//.test(f.name)).map((f,i)=>({name:'Feuille '+(i+1),path:f.name}));
+  const col=ref=>{const m=/^[A-Z]+/.exec(ref||'');if(!m)return -1;let n=0;for(const ch of m[0])n=n*26+ch.charCodeAt(0)-64;return n-1};
+  let out='',total=0;
+  for(const sh of sheets){
+    const f=get(sh.path);if(!f)continue;
+    const rows=[];
+    for(const row of X(f.text).getElementsByTagName('row')){
+      if(rows.length>=3000)break;const cells=[];
+      for(const c of row.getElementsByTagName('c')){
+        const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0];let val='';
+        if(t==='s'&&v)val=shared[+v.textContent]??'';else if(t==='inlineStr')val=[...c.getElementsByTagName('t')].map(x=>x.textContent).join('');
+        else if(t==='b'&&v)val=v.textContent==='1'?'VRAI':'FAUX';else if(v)val=v.textContent;
+        const i=col(c.getAttribute('r'));cells[i<0?cells.length:i]=String(val).replace(/[\r\n]+/g,' ').trim();
+      }
+      if(cells.some(x=>x))rows.push(Array.from(cells,x=>x||'').join(' ; '));
+    }
+    if(!rows.length)continue;
+    out+=`\n### Feuille « ${sh.name} » (${rows.length} lignes${rows.length>=3000?', limitée aux 3 000 premières':''})\n`+rows.join('\n')+'\n';
+    total+=rows.length;if(out.length>MAX_FILE_CHARS)break;
+  }
+  if(!total)throw new Error('aucune donnée trouvée dans ce classeur');
+  if(/\.xlsm$/i.test(file.name))out='(Classeur avec macros : les valeurs des feuilles sont lues, pas le code VBA. Pour faire relire les macros, exporte les modules en .bas depuis l’éditeur VBA et joins-les.)\n'+out;
+  return out.trim();
 }
 function docxText(xml){
   return xml.replace(/<w:tab\/>/g,'\t').replace(/<w:br[^>]*\/>/g,'\n').replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,'')
