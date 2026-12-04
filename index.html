@@ -193,7 +193,7 @@ const ORDER={
   smart:['nvidia','groq','gemini','zai','cohere','openrouter','cfai'],
   vision:['gemini','openrouter','groq','nvidia']
 };
-const WAIT_S=60, MAX_CTX=24000, MAX_FILE_CHARS=150000;
+const WAIT_S=60, MAX_CTX=24000, MAX_FILE_CHARS=400000;
 // Taille maximale (en caractères) qu'on envoie à chaque fournisseur gratuit : au-delà, les fichiers sont raccourcis.
 const CTX={gemini:400000,groq:14000,cfai:60000,cohere:150000,openrouter:60000,zai:80000,nvidia:80000};
 
@@ -261,7 +261,7 @@ const SENS=[
 function mask(text,full){let n=0;for(const s of SENS){if(!full&&!s.always)continue;text=text.replace(s.re,(...a)=>{const v=s.r(...a);if(v!==a[0])n++;return v})}return {text,n}}
 
 /* ---------------- Lecture des .zip (faite maison) ---------------- */
-async function unzipFind(file,re){
+async function unzipEntries(file,re){
   const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer),dec=new TextDecoder();let e=-1;
   for(let i=buf.length-22;i>=Math.max(0,buf.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
   if(e<0)throw new Error('fichier .zip illisible');
@@ -272,13 +272,68 @@ async function unzipFind(file,re){
     const name=dec.decode(buf.subarray(off+46,off+46+nl));off+=46+nl+xl+cl;
     if(!re.test(name))continue;
     const start=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),data=buf.subarray(start,start+csize);
-    let text;
-    if(method===0)text=dec.decode(data);
-    else if(method===8){if(!('DecompressionStream' in window))throw new Error('navigateur trop ancien pour les .zip : importe directement conversations.json');
-      text=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}
-    else throw new Error('type de compression non géré');
-    out.push({name,text});
+    out.push({name,read:async bin=>{
+      let u8;
+      if(method===0)u8=data;
+      else if(method===8){if(!('DecompressionStream' in window))throw new Error('navigateur trop ancien pour les .zip : importe directement le fichier .json');
+        u8=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
+      else throw new Error('type de compression non géré');
+      return bin?u8:new TextDecoder().decode(u8)}});
   }
+  return out;
+}
+async function unzipFind(file,re){const es=await unzipEntries(file,re);const out=[];for(const x of es)out.push({name:x.name,text:await x.read(false)});return out}
+
+/* ---------------- Macros VBA (vbaProject.bin : format CFB + compression MS-OVBA) ---------------- */
+function cfbOpen(b){
+  const dv=new DataView(b.buffer,b.byteOffset,b.byteLength),u32=o=>dv.getUint32(o,true),u16=o=>dv.getUint16(o,true);
+  if(u32(0)!==0xE011CFD0||u32(4)!==0xE11AB1A1)throw new Error('projet VBA illisible');
+  const ss=1<<u16(0x1E),mss=1<<u16(0x20),nfat=u32(0x2C),dirStart=u32(0x30),cutoff=u32(0x38),mfStart=u32(0x3C),difStart=u32(0x44),ndif=u32(0x48);
+  const sec=n=>b.subarray((n+1)*ss,(n+2)*ss),secU=(n,i)=>dv.getUint32((n+1)*ss+i*4,true),per=ss/4;
+  const difat=[];for(let i=0;i<109;i++)difat.push(u32(0x4C+i*4));
+  let d=difStart;for(let k=0;k<ndif&&d<0xFFFFFFFA;k++){for(let i=0;i<per-1;i++)difat.push(secU(d,i));d=secU(d,per-1)}
+  const fat=new Uint32Array(nfat*per);for(let f=0;f<nfat;f++)for(let i=0;i<per;i++)fat[f*per+i]=secU(difat[f],i);
+  const chain=(s,t)=>{const o=[];while(s<0xFFFFFFFA&&o.length<2e6){o.push(s);s=t[s]}return o};
+  const join=(parts,sz)=>{const o=new Uint8Array(parts.reduce((a,p)=>a+p.length,0));let q=0;for(const p of parts){o.set(p,q);q+=p.length}return sz===undefined?o:o.subarray(0,sz)};
+  const dirB=join(chain(dirStart,fat).map(sec)),ddv=new DataView(dirB.buffer,dirB.byteOffset,dirB.byteLength),ents=[];
+  for(let i=0;i*128+128<=dirB.length;i++){const o=i*128,nl=ddv.getUint16(o+0x40,true);let name='';for(let j=0;j+1<nl-2;j+=2)name+=String.fromCharCode(ddv.getUint16(o+j,true));
+    ents.push({name,type:dirB[o+0x42],l:ddv.getUint32(o+0x44,true),r:ddv.getUint32(o+0x48,true),c:ddv.getUint32(o+0x4C,true),start:ddv.getUint32(o+0x74,true),size:ddv.getUint32(o+0x78,true)})}
+  const mf=[];for(const s of chain(mfStart,fat))for(let i=0;i<per;i++)mf.push(secU(s,i));
+  const root=ents[0],mini=join(chain(root.start,fat).map(sec));
+  const read=e=>e.size<cutoff&&e!==root?join(chain(e.start,mf).map(s=>mini.subarray(s*mss,(s+1)*mss)),e.size):join(chain(e.start,fat).map(sec),e.size);
+  const kids=i=>{const o=[],st=[ents[i].c];while(st.length){const j=st.pop();if(j===0xFFFFFFFF||j>=ents.length||o.includes(j))continue;o.push(j);st.push(ents[j].l,ents[j].r)}return o};
+  const find=(par,name)=>kids(par).find(j=>ents[j].name.toLowerCase()===name.toLowerCase());
+  return {ents,read,find};
+}
+function ovbaDecompress(b){
+  if(b[0]!==1)throw new Error('code VBA compressé illisible');
+  let out=new Uint8Array(Math.max(4096,b.length*4)),n=0,p=1;
+  const put=x=>{if(n>=out.length){const g=new Uint8Array(out.length*2);g.set(out);out=g}out[n++]=x};
+  while(p<b.length){
+    const hdr=b[p]|(b[p+1]<<8),end=Math.min(p+(hdr&0x0FFF)+3,b.length),start=n;p+=2;
+    if(!(hdr>>15)){for(let i=0;i<4096&&p<b.length;i++)put(b[p++]);p=end;continue}
+    while(p<end){const fb=b[p++];
+      for(let bit=0;bit<8&&p<end;bit++){
+        if(!((fb>>bit)&1)){put(b[p++]);continue}
+        const tok=b[p]|(b[p+1]<<8);p+=2;const diff=n-start;let bc=4;while((1<<bc)<diff)bc++;
+        const len=(tok&(0xFFFF>>bc))+3,off=(tok>>(16-bc))+1;for(let i=0;i<len;i++)put(out[n-off]);
+      }}
+  }
+  return out.subarray(0,n);
+}
+function vbaModules(bin){
+  const c=cfbOpen(bin),vba=c.ents.findIndex(e=>e.name==='VBA'&&e.type===1);if(vba<0)throw new Error('aucun projet VBA');
+  const dj=c.find(vba,'dir');if(dj===undefined)throw new Error('projet VBA incomplet');
+  const d=ovbaDecompress(c.read(c.ents[dj])),dv=new DataView(d.buffer,d.byteOffset,d.byteLength);let p=0,cp=1252,cur={};const mods=[];
+  while(p+6<=d.length){const id=dv.getUint16(p,true),sz=dv.getUint32(p+2,true);p+=6;
+    if(id===9){p+=sz+2;continue}
+    const v=d.subarray(p,p+sz);p+=sz;
+    if(id===3)cp=dv.getUint16(p-sz,true);else if(id===0x19)cur={name:v};else if(id===0x1A)cur.stream=v;else if(id===0x31)cur.off=dv.getUint32(p-sz,true);else if(id===0x2B){mods.push(cur);cur={}}}
+  let td;try{td=new TextDecoder('windows-'+cp)}catch(e){td=new TextDecoder('windows-1252')}
+  const out=[];
+  for(const m of mods){if(!m.stream)continue;const name=td.decode(m.name||m.stream),sj=c.find(vba,td.decode(m.stream));if(sj===undefined)continue;
+    const code=td.decode(ovbaDecompress(c.read(c.ents[sj]).subarray(m.off||0))).split(/\r?\n/).filter(l=>!/^Attribute VB_/.test(l)).join('\n').trim();
+    out.push({name,code})}
   return out;
 }
 
@@ -500,38 +555,46 @@ async function addFiles(files){
   }
   renderAtt();
 }
+function xmlDec(s){return s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(+n)).replace(/&amp;/g,'&')}
 async function xlsxText(file){
-  const files=await unzipFind(file,/^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/);
-  const get=n=>files.find(f=>f.name===n),X=t=>new DOMParser().parseFromString(t,'application/xml');
+  const ents=await unzipEntries(file,/^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml|vbaProject\.bin)$/);
+  const get=n=>ents.find(f=>f.name===n);
   const shared=[];const ss=get('xl/sharedStrings.xml');
-  if(ss)for(const si of X(ss.text).getElementsByTagName('si'))shared.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+  if(ss){const t=await ss.read(false);for(const m of t.matchAll(/<si>([\s\S]*?)<\/si>/g))shared.push(xmlDec([...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(x=>x[1]).join('')))}
   const rel={};const rr=get('xl/_rels/workbook.xml.rels');
-  if(rr)for(const r of X(rr.text).getElementsByTagName('Relationship'))rel[r.getAttribute('Id')]=r.getAttribute('Target').replace(/^\/?(xl\/)?/,'');
+  if(rr)for(const m of (await rr.read(false)).matchAll(/<Relationship\b[^>]*>/g)){const id=/\bId="([^"]+)"/.exec(m[0]),tg=/\bTarget="([^"]+)"/.exec(m[0]);if(id&&tg)rel[id[1]]=tg[1].replace(/^\/?(xl\/)?/,'')}
   let sheets=[];const wb=get('xl/workbook.xml');
-  if(wb)for(const s of X(wb.text).getElementsByTagName('sheet')){const id=s.getAttribute('r:id')||[...s.attributes].find(a=>/:id$/.test(a.name))?.value;sheets.push({name:s.getAttribute('name'),path:'xl/'+(rel[id]||'')})}
-  if(!sheets.length)sheets=files.filter(f=>/worksheets\//.test(f.name)).map((f,i)=>({name:'Feuille '+(i+1),path:f.name}));
+  if(wb)for(const m of (await wb.read(false)).matchAll(/<sheet\b[^>]*>/g)){const nm=/\bname="([^"]*)"/.exec(m[0]),id=/\br:id="([^"]+)"/.exec(m[0]);if(nm&&id)sheets.push({name:xmlDec(nm[1]),path:'xl/'+(rel[id[1]]||'')})}
+  if(!sheets.length)sheets=ents.filter(f=>/worksheets\//.test(f.name)).map((f,i)=>({name:'Feuille '+(i+1),path:f.name}));
   const col=ref=>{const m=/^[A-Z]+/.exec(ref||'');if(!m)return -1;let n=0;for(const ch of m[0])n=n*26+ch.charCodeAt(0)-64;return n-1};
-  let out='',total=0;
+  const vbaE=get('xl/vbaProject.bin');let vbaTxt='',vbaIdx='';
+  if(vbaE){try{const mods=(vbaModules(await vbaE.read(true))).filter(m=>m.code);
+      const procs=[];for(const m of mods)for(const x of m.code.matchAll(/^\s*(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?(Sub|Function|Property\s+(?:Get|Let|Set))\s+([\w]+)/gim))procs.push(m.name+'.'+x[2]+' ('+x[1]+')');
+      const lines=mods.reduce((a,m)=>a+m.code.split('\n').length,0);
+      vbaIdx=`\n## Macros VBA : ${mods.length} module(s) avec du code (${mods.map(m=>m.name+' : '+m.code.split('\n').length+' lignes').join(', ')}), ${procs.length} procédures. Le code suit les données des feuilles.\n### Liste des procédures\n${procs.join('\n')}\n`;
+      vbaTxt=`\n## Code des macros VBA\n`+mods.sort((a,b)=>a.code.length-b.code.length).map(m=>`\n### Module ${m.name}\n\`\`\`vba\n${m.code}\n\`\`\``).join('\n')}
+    catch(e){vbaIdx='\n## Macros VBA : illisibles ('+e.message+')\n'}}
+  const budget=Math.floor((vbaTxt?0.35:1)*MAX_FILE_CHARS),per=Math.max(1500,Math.floor(budget/Math.max(1,sheets.length)));
+  let out=`# Classeur « ${file.name} » : ${sheets.length} feuille(s)\nFeuilles : ${sheets.map(s=>s.name).join(', ')}\n`+vbaIdx,total=0;const hdr=out.length;
   for(const sh of sheets){
-    const f=get(sh.path);if(!f)continue;
-    const rows=[];
-    for(const row of X(f.text).getElementsByTagName('row')){
-      if(rows.length>=3000)break;const cells=[];
-      for(const c of row.getElementsByTagName('c')){
-        const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0];let val='';
-        if(t==='s'&&v)val=shared[+v.textContent]??'';else if(t==='inlineStr')val=[...c.getElementsByTagName('t')].map(x=>x.textContent).join('');
-        else if(t==='b'&&v)val=v.textContent==='1'?'VRAI':'FAUX';else if(v)val=v.textContent;
-        const i=col(c.getAttribute('r'));cells[i<0?cells.length:i]=String(val).replace(/[\r\n]+/g,' ').trim();
+    if(out.length-hdr>budget)break;const f=get(sh.path);if(!f)continue;
+    const xml=await f.read(false);const rows=[];let len=0,more=false;
+    for(const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)){
+      const cells=[];
+      for(const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+        const at=cm[1],inner=cm[2]||'',t=(/\bt="(\w+)"/.exec(at)||[])[1],r=(/\br="([A-Z]+\d+)"/.exec(at)||[])[1],v=(/<v>([^<]*)<\/v>/.exec(inner)||[])[1];let val='';
+        if(t==='s'&&v!==undefined)val=shared[+v]??'';else if(t==='inlineStr')val=xmlDec([...inner.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(x=>x[1]).join(''));
+        else if(t==='b'&&v!==undefined)val=v==='1'?'VRAI':'FAUX';else if(v!==undefined)val=xmlDec(v);
+        const i=col(r);cells[i<0?cells.length:i]=String(val).replace(/[\r\n]+/g,' ').trim();
       }
-      if(cells.some(x=>x))rows.push(Array.from(cells,x=>x||'').join(' ; '));
+      if(!cells.some(x=>x))continue;const line=Array.from(cells,x=>x||'').join(' ; ');
+      if(len+line.length>per){more=true;break}rows.push(line);len+=line.length+1;
     }
-    if(!rows.length)continue;
-    out+=`\n### Feuille « ${sh.name} » (${rows.length} lignes${rows.length>=3000?', limitée aux 3 000 premières':''})\n`+rows.join('\n')+'\n';
-    total+=rows.length;if(out.length>MAX_FILE_CHARS)break;
+    if(!rows.length)continue;total+=rows.length;
+    out+=`\n### Feuille « ${sh.name} » (${rows.length} lignes${more?', suite non incluse':''})\n`+rows.join('\n')+'\n';
   }
-  if(!total)throw new Error('aucune donnée trouvée dans ce classeur');
-  if(/\.xlsm$/i.test(file.name))out='(Classeur avec macros : les valeurs des feuilles sont lues, pas le code VBA. Pour faire relire les macros, exporte les modules en .bas depuis l’éditeur VBA et joins-les.)\n'+out;
-  return out.trim();
+  if(!total&&!vbaTxt&&!vbaIdx)throw new Error('aucune donnée trouvée dans ce classeur');
+  return (out+vbaTxt).trim();
 }
 function docxText(xml){
   return xml.replace(/<w:tab\/>/g,'\t').replace(/<w:br[^>]*\/>/g,'\n').replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,'')
