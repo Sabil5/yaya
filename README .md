@@ -1,4 +1,4 @@
-# YaYa 2.1
+# YaYa 2.2
 
 Assistante IA open source (licence MIT), pensée pour le téléphone et le PC.
 YaYa se branche sur plusieurs fournisseurs d'IA gratuits et **bascule automatiquement** de l'un à l'autre
@@ -15,6 +15,9 @@ quand un quota est épuisé ou qu'un service est saturé.
 - **Synchro PC ↔ téléphone** par conversation via ton relais Cloudflare, et **sauvegarde** dans un fichier.
 - **Installable** comme une appli (icône et manifeste).
 - **Recherche web 🌐** (Tavily, via ton relais) avec sources citées.
+- **Fichiers** : PDF, Word (.docx), Excel (.xlsx/.xlsm) avec lecture du **code des macros VBA**, texte et code.
+- **📚 Base de connaissances** : tes documents sont gardés et découpés (les macros procédure par procédure) ; à chaque question, YaYa retrouve localement les passages utiles et n'envoie que ceux-là.
+- **📖 Lecture complète** : pour les très gros fichiers (plus de 20 000 lignes), YaYa lit tout, morceau par morceau, puis fait la synthèse. Les fichiers sont aussi raccourcis automatiquement selon la capacité de chaque IA.
 
 ## Sécurité et confidentialité
 
