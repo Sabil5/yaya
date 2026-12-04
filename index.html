@@ -5,114 +5,239 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="YaYa">
 <meta name="theme-color" content="#0f1b2d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>YaYa</title>
 <style>
-/* YaYa — licence MIT. Un seul fichier, aucune dépendance, aucun serveur.
-   Les clés restent dans le navigateur du téléphone (localStorage). */
+/* YaYa 2.0 — licence MIT. Un seul fichier, sans serveur (sauf ton relais Cloudflare facultatif). */
 :root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--ink:#0f1b2d;--mut:#5b6b80;--acc:#2f7cf6;--me:#2f7cf6;--line:#dde3ea;--code:#eef1f5;--bad:#e5484d;--ok:#2fa36b}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1b2d;--card:#16263d;--ink:#e8eef6;--mut:#93a4bb;--me:#2f6fd8;--line:#243650;--code:#0b1524}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
-header{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}
-header h1{font-size:18px;margin:0;flex:1}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);overflow:hidden}
+header{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 select,input,textarea,button{font:inherit;font-size:16px;color:inherit}
-select,input,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
-button{min-height:44px;border:0;border-radius:10px;padding:0 14px;background:var(--line);cursor:pointer}
+select,input,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+button{min-height:44px;min-width:44px;border:0;border-radius:10px;padding:0 12px;background:var(--line);cursor:pointer}
 button.pri{background:var(--acc);color:#fff}
+button.ico{padding:0;width:44px;font-size:20px;background:transparent}
+button:disabled{opacity:.5}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
-#bar{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
-#bar select{flex:1 1 140px}
+#bar{display:flex;gap:8px;padding:6px 10px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+#bar select{flex:1 1 160px}
 #bar label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
 #log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.m{max-width:88%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
-.u{align-self:flex-end;background:var(--me);color:#fff;border-bottom-right-radius:4px}
+.m{max-width:90%;padding:10px 12px;border-radius:14px;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:var(--me);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
 .a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
-.a small{display:block;color:var(--mut);font-size:13px;margin-top:6px}
-.err{border-color:var(--bad)}
-pre{background:var(--code);padding:10px;border-radius:8px;overflow-x:auto;white-space:pre}
-code{font-family:ui-monospace,Menlo,monospace;font-size:14px}
-#empty{margin:auto;text-align:center;color:var(--mut);max-width:320px}
-form#f{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
-#q{flex:1;resize:none;max-height:140px}
-#keys{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 14px 40px;display:none;z-index:5}
-#keys.on{display:block}
+.a>:first-child{margin-top:0}.a>:last-child{margin-bottom:0}
+.err{border-color:var(--bad);white-space:pre-wrap}
+.meta{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:6px;color:var(--mut);font-size:13px}
+.meta button{min-height:32px;min-width:32px;padding:0 8px;font-size:13px;background:var(--bg)}
+.att{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.att img{max-width:160px;max-height:160px;border-radius:8px;display:block}
+.chip{font-size:13px;background:rgba(127,127,127,.18);border-radius:8px;padding:3px 8px}
+.a pre{background:var(--code);padding:10px;border-radius:8px;overflow-x:auto;position:relative}
+.a pre .cp{position:absolute;top:4px;right:4px;min-height:28px;min-width:0;font-size:12px;padding:0 8px;background:var(--line)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+.a :not(pre)>code{background:var(--code);padding:1px 5px;border-radius:5px}
+.a table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+.a th,.a td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+.a a{color:var(--acc)}
+.a h1,.a h2,.a h3{font-size:17px;margin:12px 0 6px}
+#empty{margin:auto;text-align:center;color:var(--mut);max-width:340px}
+#att{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px}
+#att:empty{display:none}
+#att .chip{display:flex;gap:6px;align-items:center;margin-top:6px}
+#att .chip button{min-height:24px;min-width:24px;padding:0;background:transparent}
+form#f{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card);align-items:flex-end}
+#q{flex:1;resize:none;max-height:160px}
+#mic.on{background:var(--bad);color:#fff}
+.panel{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:calc(10px + env(safe-area-inset-top)) 14px 40px;display:none;z-index:5}
+.panel.on{display:block}
+#drawer{z-index:6;max-width:420px;right:auto;width:100%;border-right:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.35)}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.top h2{margin:0;font-size:20px}
 .p{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
 .p h3{margin:0 0 4px;font-size:16px;display:flex;gap:8px;align-items:center}
 .p p{margin:0 0 8px;font-size:14px;color:var(--mut)}
 .p a{color:var(--acc)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .row input{flex:1 1 160px}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
 .dot.on{background:var(--ok)}
-.st{font-size:13px;color:var(--mut);margin-top:6px}
+.st{font-size:13px;color:var(--mut);margin-top:6px;white-space:pre-wrap}
+.lab{display:flex;gap:8px;align-items:center;font-size:14px}
+#clist{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.ci{display:flex;align-items:center;gap:4px;border-radius:10px}
+.ci.cur{background:var(--card)}
+.ci>button:first-child{flex:1;text-align:left;background:transparent;padding:8px 10px;display:flex;flex-direction:column;align-items:flex-start;min-height:52px}
+.ci small{color:var(--mut);font-size:12px}
+.ci .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ci .x{background:transparent;font-size:16px;color:var(--mut)}
+textarea.full{width:100%}
 </style>
 </head>
 <body>
 <header>
-  <h1>YaYa</h1>
-  <button id="new" aria-label="Nouvelle conversation">Nouveau</button>
-  <button id="openKeys" class="pri">Clés</button>
+  <button class="ico" id="openDrawer" aria-label="Mes conversations">☰</button>
+  <h1 id="ctitle">YaYa</h1>
+  <button class="ico" id="new" aria-label="Nouvelle conversation">＋</button>
+  <button class="ico" id="openKeys" aria-label="Réglages">⚙</button>
 </header>
 <div id="bar">
-  <select id="prov" aria-label="Fournisseur"></select>
+  <select id="prov" aria-label="Mode ou fournisseur"></select>
   <label><input type="checkbox" id="auto"> Bascule auto</label>
 </div>
-<main id="log"><div id="empty"><p><b>Bienvenue.</b> Ajoute au moins une clé API gratuite avec le bouton <b>Clés</b>, puis pose ta question.</p></div></main>
+<main id="log"></main>
+<div id="att"></div>
 <form id="f">
+  <input type="file" id="file" multiple hidden accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.lua,.luau">
+  <button type="button" class="ico" id="attach" aria-label="Joindre un fichier">📎</button>
+  <button type="button" class="ico" id="mic" aria-label="Dicter" hidden>🎤</button>
   <textarea id="q" rows="1" placeholder="Écris ton message…" aria-label="Message"></textarea>
   <button class="pri" id="send">Envoyer</button>
 </form>
 
-<section id="keys" aria-label="Clés API">
-  <div class="row" style="justify-content:space-between;align-items:center">
-    <h2 style="margin:0">Mes clés API</h2>
-    <button id="closeKeys" class="pri">Terminé</button>
+<section id="drawer" class="panel" aria-label="Mes conversations">
+  <div class="top"><h2>Conversations</h2><button id="closeDrawer" class="pri">Fermer</button></div>
+  <div class="row"><input id="csearch" type="search" placeholder="Rechercher…" aria-label="Rechercher dans les conversations"></div>
+  <div class="row"><button id="new2" class="pri" style="flex:1">＋ Nouvelle conversation</button></div>
+  <div id="clist"></div>
+</section>
+
+<section id="keys" class="panel" aria-label="Réglages">
+  <div class="top"><h2>Réglages</h2><button id="closeKeys" class="pri">Terminé</button></div>
+
+  <div class="p">
+    <h3>Mémoire</h3>
+    <p>Ce que YaYa sait sur toi, une info par ligne. Tu peux aussi écrire « Retiens que… » dans une conversation.</p>
+    <textarea id="mem" rows="4" class="full" placeholder="Ex. : Je m’appelle Sabil.&#10;Je crée des jeux Roblox."></textarea>
   </div>
-  <p style="color:var(--mut);font-size:14px">Les clés sont enregistrées uniquement sur cet appareil. Le modèle est modifiable : les noms changent souvent chez les fournisseurs.</p>
-  <label style="display:block;margin:10px 0 4px">Instruction système (facultatif)</label>
-  <textarea id="sys" rows="2" style="width:100%" placeholder="Ex. : Réponds en français, de façon concise."></textarea>
+
+  <div class="p">
+    <h3>Instruction système</h3>
+    <textarea id="sys" rows="2" class="full" placeholder="Ex. : Réponds en français, de façon claire."></textarea>
+  </div>
+
   <div class="p" id="cfbox">
     <h3><span class="dot" id="cfdot"></span>Relais Cloudflare</h3>
-    <p>Débloque GitHub Models, SambaNova et NVIDIA, et synchronise tes conversations entre tes appareils.</p>
+    <p>Débloque certains fournisseurs, active Workers AI et synchronise tes conversations entre tes appareils.</p>
     <label for="cfurl" style="font-size:14px">Adresse du relais</label>
     <div class="row"><input id="cfurl" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://yaya-relais.xxx.workers.dev"></div>
     <label for="cfcode" style="font-size:14px;display:block;margin-top:8px">Code de synchro</label>
     <div class="row"><input id="cfcode" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Le même sur tous tes appareils"><button id="cfgen" type="button">Générer</button></div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:8px"><input type="checkbox" id="cfkeys"> Synchroniser aussi mes clés API</label>
-    <div class="row"><button id="cftest" type="button">Tester le relais</button><button id="cfpush" type="button">Envoyer vers le cloud</button><button id="cfpull" type="button">Récupérer du cloud</button></div>
+    <label class="lab" style="margin-top:8px"><input type="checkbox" id="cfkeys"> Synchroniser aussi mes clés API</label>
+    <div class="row"><button id="cftest" type="button">Tester le relais</button><button id="cfsync" type="button">Synchroniser maintenant</button></div>
     <div class="st" id="cfst"></div>
   </div>
+
+  <div class="p">
+    <h3>Importer et sauvegarder</h3>
+    <p>Importe ton export ChatGPT ou Claude (le fichier .zip reçu par e-mail, ou son conversations.json). Rien n’est envoyé ailleurs que sur tes appareils et ton relais.</p>
+    <input type="file" id="impfile" hidden accept=".zip,.json,application/zip,application/json">
+    <div class="row"><button id="impGpt" type="button">Importer ChatGPT</button><button id="impClaude" type="button">Importer Claude</button></div>
+    <div class="row"><button id="bkExport" type="button">Exporter une sauvegarde</button><button id="bkImport" type="button">Restaurer une sauvegarde</button></div>
+    <div class="st" id="impst"></div>
+  </div>
+
+  <h3 style="margin:18px 0 0">Fournisseurs d’IA</h3>
+  <p style="color:var(--mut);font-size:14px;margin:4px 0">Les noms de modèles changent souvent : le bouton « Modèles » liste ceux qui sont disponibles.</p>
   <div id="plist"></div>
   <div class="row"><button id="wipe">Effacer toutes les clés</button></div>
 </section>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script>
 {
+/* ---------------- Fournisseurs ---------------- */
 const P=[
- {id:'gemini',n:'Google Gemini',u:'https://generativelanguage.googleapis.com/v1beta/openai',m:'gemini-flash-lite-latest',k:'https://aistudio.google.com/apikey',d:'Gratuit, sans carte bancaire. Le plus généreux.'},
+ {id:'gemini',n:'Google Gemini',u:'https://generativelanguage.googleapis.com/v1beta/openai',m:'gemini-flash-lite-latest',k:'https://aistudio.google.com/apikey',d:'Gratuit, sans carte bancaire. Comprend les images.',vis:1},
  {id:'groq',n:'Groq',u:'https://api.groq.com/openai/v1',m:'openai/gpt-oss-120b',k:'https://console.groq.com/keys',d:'Gratuit et très rapide. Modèles open source.'},
  {id:'openrouter',n:'OpenRouter',u:'https://openrouter.ai/api/v1',m:'recursive/flint-latest:free',k:'https://openrouter.ai/keys',d:'Modèles « :free » gratuits (environ 50 requêtes par jour).'},
  {id:'cohere',n:'Cohere',u:'https://api.cohere.ai/compatibility/v1',m:'command-a-03-2025',k:'https://dashboard.cohere.com/api-keys',d:'Clé d’essai gratuite, usage non commercial.'},
  {id:'zai',n:'Z.ai (GLM)',u:'https://api.z.ai/api/paas/v4',m:'glm-4.7-flash',k:'https://z.ai',d:'Modèles Flash gratuits uniquement (glm-4.7-flash, glm-4.5-flash), souvent saturés. Clé : z.ai → API → API Keys. Passe par ton relais.',r:1},
- {id:'pollinations',n:'Pollinations',u:'https://gen.pollinations.ai/v1',m:'openai',k:'https://enter.pollinations.ai',d:'Payant : fonctionne avec des crédits (rechargés ou gagnés via des « quêtes »).',pay:1},
  {id:'cfai',n:'Cloudflare Workers AI',u:'',m:'@cf/zai-org/glm-4.7-flash',k:'https://developers.cloudflare.com/workers-ai/models/',d:'Sans clé, via ton relais : 10 000 neurones gratuits par jour (liaison AI dans Cloudflare).',nk:1,cfai:1},
- {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'z-ai/glm-5.3-flash',k:'https://build.nvidia.com',d:'Passe par ton relais Cloudflare. Grand catalogue de modèles.',r:1},
- {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'Meta-Llama-3.3-70B-Instruct',k:'https://cloud.sambanova.ai/apis',d:'Payant : demande maintenant un moyen de paiement.',r:1,pay:1},
+ {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'mistralai/mistral-large-4-1t-a52b',k:'https://build.nvidia.com',d:'Gratuit, via ton relais. Grand catalogue, dont de très gros modèles.',r:1},
+ {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'gpt-oss-120b',k:'https://cloud.sambanova.ai/apis',d:'Payant : demande maintenant un moyen de paiement.',r:1,pay:1},
  {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'openai/gpt-4.1-mini',k:'https://github.com/settings/personal-access-tokens',d:'Ne répond pas correctement, même via le relais.',r:1,pay:1,hd:{'Accept':'application/vnd.github+json'},ml:'https://models.github.ai/catalog/models'},
+ {id:'pollinations',n:'Pollinations',u:'https://gen.pollinations.ai/v1',m:'openai',k:'https://enter.pollinations.ai',d:'Payant : fonctionne avec des crédits.',pay:1},
  {id:'mistral',n:'Mistral (FR)',u:'https://api.mistral.ai/v1',m:'mistral-small-latest',k:'https://console.mistral.ai/api-keys',d:'Payant : l’API demande d’activer le paiement à l’usage.',pay:1},
  {id:'cerebras',n:'Cerebras',u:'https://api.cerebras.ai/v1',m:'qwen-3.8-27b',k:'https://cloud.cerebras.ai',d:'Demande une carte bancaire (5 $ de crédits offerts).',pay:1},
  {id:'hf',n:'Hugging Face',u:'https://router.huggingface.co/v1',m:'openai/gpt-oss-120b',k:'https://huggingface.co/settings/tokens',d:'Demande des crédits prépayés ou l’abonnement PRO.',pay:1}
 ];
+const ORDER={
+  fast:['gemini','groq','cfai','cohere','openrouter','zai','nvidia'],
+  smart:['nvidia','groq','gemini','zai','cohere','openrouter','cfai'],
+  vision:['gemini','openrouter','groq','nvidia']
+};
+const WAIT_S=60, MAX_CTX=24000, MAX_FILE_CHARS=60000;
+
+/* ---------------- Stockage ---------------- */
 const S={get(k,d){try{const v=localStorage.getItem('ial_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ial_'+k,JSON.stringify(v))}catch(e){}}};
-let cfg=S.get('cfg',{}),hist=S.get('hist',[]),busy=false;
+const DB={db:null,
+  open(){return new Promise(res=>{try{const r=indexedDB.open('yaya',1);r.onupgradeneeded=()=>r.result.createObjectStore('convs',{keyPath:'id'});r.onsuccess=()=>{DB.db=r.result;res(true)};r.onerror=()=>res(false)}catch(e){res(false)}})},
+  tx(mode){return DB.db.transaction('convs',mode).objectStore('convs')},
+  all(){return new Promise(res=>{if(!DB.db)return res(S.get('convs_fb',[]));const q=DB.tx('readonly').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])})},
+  put(c){if(!DB.db){S.set('convs_fb',convs);return}try{DB.tx('readwrite').put(c)}catch(e){}},
+  del(id){if(!DB.db){S.set('convs_fb',convs);return}try{DB.tx('readwrite').delete(id)}catch(e){}}
+};
+
+let cfg=S.get('cfg',{}),cf=S.get('cf',{url:'',code:'',keys:false}),tomb=S.get('tomb',{});
+let convs=[],cur=null,busy=false,stopper=null,pending=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const C=id=>{if(cfg[id])return cfg[id];const p=P.find(x=>x.id===id);return cfg[id]={key:'',model:p.m,off:!!p.pay}};
-const ready=()=>P.filter(p=>{const c=C(p.id);return !c.off&&(c.key||p.nk)&&(!p.r||cf.url)&&(!p.cfai||(cf.url&&cf.code))});
-let cf=S.get('cf',{url:'',code:'',keys:false});
 const relayFor=p=>p.r&&cf.url;
+const ready=()=>P.filter(p=>{const c=C(p.id);return !c.off&&(c.key||p.nk)&&(!p.r||cf.url)&&(!p.cfai||(cf.url&&cf.code))});
+const fmtDate=t=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:d.getFullYear()===n.getFullYear()?undefined:'numeric'})};
+
+/* ---------------- Mise en forme ---------------- */
+const hasMd=typeof marked!=='undefined'&&typeof DOMPurify!=='undefined';
+if(hasMd){marked.setOptions({gfm:true,breaks:true});DOMPurify.addHook('afterSanitizeAttributes',n=>{if(n.tagName==='A'){n.setAttribute('target','_blank');n.setAttribute('rel','noopener')}})}
+function mdLite(t){
+  return esc(t).split(/```/).map((s,i)=>i%2?'<pre><code>'+s.replace(/^[\w+-]*\n/,'')+'</code></pre>'
+    :s.replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')).join('');
+}
+function md(t){if(!hasMd)return mdLite(t);try{return DOMPurify.sanitize(marked.parse(String(t)))}catch(e){return mdLite(t)}}
+function decorate(el){
+  for(const pre of el.querySelectorAll('pre')){if(pre.querySelector('.cp'))continue;const b=document.createElement('button');b.className='cp';b.type='button';b.textContent='Copier';b.onclick=()=>copy(pre.querySelector('code')?.innerText||pre.innerText,b);pre.appendChild(b)}
+}
+async function copy(text,btn){try{await navigator.clipboard.writeText(text);if(btn){const o=btn.textContent;btn.textContent='Copié ✓';setTimeout(()=>btn.textContent=o,1500)}}catch(e){if(btn)btn.textContent='Copie impossible'}}
+
+/* ---------------- Conversations ---------------- */
+function newConv(){const c={id:uid(),title:'Nouvelle conversation',created:Date.now(),updated:Date.now(),msgs:[]};convs.unshift(c);cur=c;return c}
+function touchConv(c){c.updated=Date.now();DB.put(c);schedulePush()}
+function current(){if(!cur)cur=convs[0]||newConv();return cur}
+function setConv(c){cur=c;S.set('cur',c.id);renderLog();$('drawer').classList.remove('on')}
+function delConv(id){const i=convs.findIndex(c=>c.id===id);if(i<0)return;convs.splice(i,1);DB.del(id);tomb[id]=Date.now();S.set('tomb',tomb);if(cur&&cur.id===id){cur=convs[0]||newConv()}renderLog();renderList();schedulePush()}
+function autoTitle(c){const f=c.msgs.find(m=>m.role==='user');if(f&&c.title==='Nouvelle conversation'){c.title=f.content.replace(/\s+/g,' ').trim().slice(0,48)||'Conversation'}}
+function renderList(){
+  const q=$('csearch').value.trim().toLowerCase();
+  const list=convs.filter(c=>c.msgs.length||c===cur).filter(c=>!q||c.title.toLowerCase().includes(q)||c.msgs.some(m=>typeof m.content==='string'&&m.content.toLowerCase().includes(q)))
+    .sort((a,b)=>b.updated-a.updated).slice(0,400);
+  $('clist').innerHTML=list.length?list.map(c=>`<div class="ci ${c===cur?'cur':''}"><button type="button" data-open="${esc(c.id)}"><span class="t">${esc(c.title)}</span><small>${fmtDate(c.updated)}${c.src?' · importée de '+esc(c.src):''} · ${c.msgs.length} msg</small></button><button type="button" class="x" data-ren="${esc(c.id)}" aria-label="Renommer">✎</button><button type="button" class="x" data-del="${esc(c.id)}" aria-label="Supprimer">🗑</button></div>`).join(''):'<p style="color:var(--mut)">Aucune conversation trouvée.</p>';
+}
+function renderLog(){
+  const c=current();$('ctitle').textContent=c.msgs.length?c.title:'YaYa';
+  if(!c.msgs.length){$('log').innerHTML=`<div id="empty"><p><b>Bonjour, je suis YaYa.</b></p><p>${ready().length?'Pose ta question, joins une image ou un fichier avec 📎'+(SR?', ou dicte avec 🎤':'')+'.':'Ajoute au moins une clé API dans ⚙ Réglages pour commencer.'}</p></div>`;return}
+  $('log').innerHTML=c.msgs.map((m,i)=>msgHtml(m,i,i===c.msgs.length-1)).join('');
+  decorate($('log'));$('log').scrollTop=1e9;
+}
+function msgHtml(m,i,last){
+  const att=(m.att||[]).map(a=>a.type==='image'?(a.data?`<img src="${esc(a.data)}" alt="${esc(a.name)}">`:`<span class="chip">🖼 ${esc(a.name)} (sur l’autre appareil)</span>`):`<span class="chip">📄 ${esc(a.name)}</span>`).join('');
+  if(m.role==='user')return `<div class="m u">${esc(m.content)}${att?`<div class="att">${att}</div>`:''}</div>`;
+  const tools=`<div class="meta">${m.via?`<span>${esc(m.via)}</span>`:''}<button type="button" data-copy="${i}">Copier</button>${'speechSynthesis' in window?`<button type="button" data-say="${i}">🔊</button>`:''}${last&&!busy?`<button type="button" data-regen="${i}">↻ Régénérer</button>`:''}</div>`;
+  return `<div class="m a${m.err?' err':''}" data-i="${i}">${m.err?esc(m.content):md(m.content)}${tools}</div>`;
+}
+
+/* ---------------- Fournisseurs : requêtes ---------------- */
 function req(p,path,opt){
   const headers={...(p.hd||{}),...(opt.headers||{})};
   if(!C(p.id).key)delete headers.Authorization;
@@ -121,160 +246,354 @@ function req(p,path,opt){
   if(!relayFor(p))return fetch(url,{...opt,headers});
   return fetch(cf.url+'/proxy',{...opt,headers:{...headers,'X-Target':url}});
 }
-
-function md(t){
-  const parts=esc(t).split(/```/);
-  return parts.map((s,i)=>i%2?'<pre><code>'+s.replace(/^[\w-]*\n/,'')+'</code></pre>'
-    :s.replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')).join('');
-}
-function renderProv(){
-  const r=ready(),cur=S.get('prov','');
-  $('prov').innerHTML=r.length?r.map(p=>`<option value="${p.id}">${esc(p.n)} · ${esc(C(p.id).model)}</option>`).join(''):'<option value="">Aucune clé configurée</option>';
-  if(r.some(p=>p.id===cur))$('prov').value=cur;
-}
-function renderKeys(){
-  $('plist').innerHTML=P.map((p,i)=>`<div class="p"><h3><span class="dot ${(C(p.id).key||p.nk)&&!C(p.id).off?'on':''}"></span>${i+1}. ${esc(p.n)}</h3>
-  <p>${esc(p.d)} <a href="${p.k}" target="_blank" rel="noopener">Obtenir la clé</a></p>
-  <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" data-on="${p.id}" ${C(p.id).off?'':'checked'}> Utiliser ce fournisseur</label>
-  ${p.cfai?'':`<div class="row"><input type="password" autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="${p.nk?'Clé facultative':'Colle ta clé ici'}" value="${esc(C(p.id).key)}" autocomplete="off"></div>`}
-  <div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button data-t="${p.id}">Tester</button><button data-l="${p.id}">Modèles</button></div>
-  <div class="st" id="st_${p.id}"></div></div>`).join('');
-}
-function save(){S.set('cfg',cfg);renderProv();touch()}
-let pushT=0,applying=false;
-const cfSt=t=>{const e=$('cfst');if(e)e.textContent=t};
-function touch(){if(applying)return;S.set('t',Date.now());clearTimeout(pushT);if(cf.url&&cf.code)pushT=setTimeout(()=>push(false),3000)}
-function payload(){
-  const models={},keys={},off={};for(const p of P){const c=C(p.id);models[p.id]=c.model;if(c.off)off[p.id]=1;if(c.key)keys[p.id]=c.key}
-  const d={v:1,t:S.get('t',Date.now()),hist,sys:S.get('sys',''),auto:S.get('auto',true),prov:S.get('prov',''),models,off};
-  if(cf.keys)d.keys=keys;return d;
-}
-async function sync(method,body){
-  const r=await fetch(cf.url+'/sync',{method,headers:{'X-Sync-Token':cf.code,'Content-Type':'application/json'},body});
-  if(!r.ok){let t='';try{t=(await r.json()).error||''}catch(e){}throw new Error(t||'HTTP '+r.status)}
-  return r.json();
-}
-async function push(manual){
-  if(!cf.url||!cf.code){if(manual)cfSt('✗ Remplis l’adresse du relais et le code de synchro.');return}
-  try{await sync('PUT',JSON.stringify(payload()));cfSt('✓ Synchronisé ('+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+')')}
-  catch(e){cfSt('✗ Envoi impossible : '+e.message)}
-}
-async function pull(force){
-  if(!cf.url||!cf.code||busy){if(force)cfSt('✗ Remplis l’adresse du relais et le code de synchro.');return}
+async function call(p,msgs,onTok,ext){
+  const c=C(p.id),ac=new AbortController();let tm=0;
+  const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort('timeout'),WAIT_S*1000)};
+  const onExt=()=>ac.abort('stop');if(ext){if(ext.aborted)throw new Error('arrêté');ext.addEventListener('abort',onExt)}
   try{
-    const d=await sync('GET');
-    if(!d){cfSt(force?'Le cloud est vide : appuie sur « Envoyer vers le cloud ».':'');if(!force)push(false);return}
-    if(!force&&d.t<=S.get('t',0)){cfSt('✓ À jour');return}
-    applying=true;
-    hist=Array.isArray(d.hist)?d.hist:[];S.set('hist',hist);
-    if(typeof d.sys==='string'){S.set('sys',d.sys);$('sys').value=d.sys}
-    if(typeof d.auto==='boolean'){S.set('auto',d.auto);$('auto').checked=d.auto}
-    if(d.prov)S.set('prov',d.prov);
-    for(const p of P){const c=C(p.id);if(d.models&&d.models[p.id])c.model=d.models[p.id];if(d.keys&&d.keys[p.id])c.key=d.keys[p.id];if(d.off)c.off=!!d.off[p.id]}
-    S.set('cfg',cfg);S.set('t',d.t);renderProv();renderLog();if($('keys').classList.contains('on'))renderKeys();
-    applying=false;cfSt('✓ Récupéré depuis le cloud');
-  }catch(e){applying=false;cfSt('✗ Récupération impossible : '+e.message)}
+    arm();
+    const r=await req(p,'/chat/completions',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model,messages:msgs,stream:true})});
+    if(!r.ok){let t='';try{t=(await r.text()).slice(0,300)}catch(e){}throw new Error('HTTP '+r.status+' '+t)}
+    const ct=r.headers.get('Content-Type')||'';
+    if(!ct.includes('event-stream')){
+      const raw=await r.text();let out='';
+      try{const j=JSON.parse(raw);out=j.choices?.[0]?.message?.content||j.choices?.[0]?.delta?.content||''}catch(e){
+        for(const l of raw.split('\n')){const s=l.trim();if(!s.startsWith('data:'))continue;const d=s.slice(5).trim();if(d==='[DONE]')continue;try{out+=JSON.parse(d).choices?.[0]?.delta?.content||''}catch(e2){}}}
+      if(!out)throw new Error('Réponse vide ou illisible : '+raw.slice(0,160));
+      onTok(out);return out;
+    }
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='',seen='';
+    for(;;){const {done,value}=await rd.read();if(done)break;arm();const chunk=dec.decode(value,{stream:true});if(seen.length<300)seen+=chunk;buf+=chunk;
+      const lines=buf.split('\n');buf=lines.pop();
+      for(const l of lines){const s=l.trim();if(!s.startsWith('data:'))continue;const d=s.slice(5).trim();if(d==='[DONE]')continue;
+        try{const j=JSON.parse(d);const tok=j.choices?.[0]?.delta?.content||'';if(tok){out+=tok;onTok(out)}}catch(e){}}}
+    if(!out)throw new Error('Réponse vide : '+seen.replace(/\s+/g,' ').slice(0,160));
+    return out;
+  }catch(e){
+    if(e.name==='AbortError'||ac.signal.aborted){if(ext&&ext.aborted){const er=new Error('arrêté');er.partial=true;throw er}throw new Error('pas de réponse après '+WAIT_S+' s')}
+    throw e;
+  }finally{clearTimeout(tm);if(ext)ext.removeEventListener('abort',onExt)}
+}
+
+/* ---------------- Contexte envoyé à l’IA ---------------- */
+function memList(){return S.get('mem','').split('\n').map(s=>s.trim()).filter(Boolean)}
+function systemPrompt(){
+  const sys=S.get('sys','').trim(),mem=memList();
+  let s='Ton nom est YaYa. Si on te demande ton nom ou qui tu es, réponds que tu t’appelles YaYa, une assistante IA open source.\nDate du jour : '+new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.';
+  if(sys)s+='\n'+sys;
+  if(mem.length)s+='\nCe que tu sais sur l’utilisateur :\n- '+mem.join('\n- ');
+  return s;
+}
+function apiMsg(m){
+  if(m.role!=='user'||!m.att||!m.att.length)return {role:m.role,content:m.content};
+  let text=m.content;const imgs=[];
+  for(const a of m.att){if(a.type==='text')text+=`\n\n[Fichier joint : ${a.name}]\n\`\`\`\n${a.text}\n\`\`\``;else if(a.type==='image'&&a.data)imgs.push({type:'image_url',image_url:{url:a.data}})}
+  return imgs.length?{role:'user',content:[{type:'text',text:text||'Décris cette image.'},...imgs]}:{role:'user',content:text};
+}
+function buildMsgs(c){
+  const hist=c.msgs.filter(m=>!m.err&&m.content!=='…');const out=[];let size=0;
+  for(let i=hist.length-1;i>=0;i--){const a=apiMsg(hist[i]);const len=JSON.stringify(a.content).length;if(out.length&&size+len>MAX_CTX)break;size+=len;out.unshift(a)}
+  return [{role:'system',content:systemPrompt()},...out];
+}
+function routeOrder(hasImg){
+  const r=ready(),mode=$('prov').value,byId=id=>r.find(p=>p.id===id);
+  let base=hasImg?ORDER.vision:(mode==='smart'?ORDER.smart:ORDER.fast);
+  let order=base.map(byId).filter(Boolean);for(const p of r)if(!order.includes(p))order.push(p);
+  if(mode!=='fast'&&mode!=='smart'){const p=byId(mode);if(p){order=[p,...order.filter(x=>x!==p)];if(!$('auto').checked)order=[p]}}
+  else if(!$('auto').checked)order=order.slice(0,1);
+  return order;
+}
+
+/* ---------------- Envoi ---------------- */
+const MEM_RE=/^(?:retiens|souviens[- ]toi|mémorise|n['’]oublie pas)\s*(?:bien\s*)?(?:que|:)?\s*(.+)$/i;
+async function send(text,regen){
+  if(busy)return;
+  const c=current();
+  if(!regen){
+    if(!text.trim()&&!pending.length)return;
+    if(!ready().length){openKeys();return}
+    const mm=text.trim().match(MEM_RE);
+    if(mm){const mem=memList();mem.push(mm[1].replace(/[.!]+$/,''));S.set('mem',mem.join('\n'));$('mem').value=mem.join('\n');touchSettings()}
+    c.msgs.push({role:'user',content:text,att:pending.length?pending:undefined,t:Date.now()});pending=[];renderAtt();autoTitle(c);
+  }
+  busy=true;setSend();
+  const hasImg=c.msgs.some(m=>m.att&&m.att.some(a=>a.type==='image'&&a.data));
+  const ans={role:'assistant',content:'…',t:Date.now()};c.msgs.push(ans);renderLog();
+  const msgs=buildMsgs({msgs:c.msgs.slice(0,-1)});
+  const order=routeOrder(hasImg);const errs=[];stopper=new AbortController();
+  const el=()=>$('log').lastElementChild;
+  for(const p of order){
+    try{
+      ans.content='…';ans.err=false;
+      ans.content=await call(p,msgs,t=>{ans.content=t;const e=el();if(e){e.innerHTML=md(t);$('log').scrollTop=1e9}},stopper.signal);
+      ans.via=p.n+' · '+C(p.id).model+(errs.length?' (après '+errs.length+' échec·s)':'');errs.length=0;break;
+    }catch(e){
+      if(e.partial||stopper.signal.aborted){ans.via='Arrêté';if(ans.content==='…')ans.content='(arrêté)';errs.length=0;break}
+      errs.push(p.n+' : '+(/Failed to fetch|Load failed|NetworkError/.test(e.message)?'bloqué par le navigateur ou hors ligne':e.message));
+    }
+  }
+  if(errs.length){ans.err=true;ans.content='Aucun fournisseur n’a pu répondre :\n'+errs.join('\n');ans.via=''}
+  busy=false;stopper=null;setSend();touchConv(c);renderLog();
+}
+function setSend(){$('send').textContent=busy?'Stop':'Envoyer';$('send').classList.toggle('pri',!busy)}
+
+/* ---------------- Pièces jointes ---------------- */
+function renderAtt(){$('att').innerHTML=pending.map((a,i)=>`<span class="chip">${a.type==='image'?'🖼':'📄'} ${esc(a.name)} <button type="button" data-rm="${i}" aria-label="Retirer">✕</button></span>`).join('')}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('chargement impossible : '+src));document.head.appendChild(s)})}
+async function imgToData(file){
+  const url=URL.createObjectURL(file);
+  try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const k=Math.min(1,1280/Math.max(img.width,img.height));const cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',0.82)}finally{URL.revokeObjectURL(url)}
+}
+async function pdfText(file){
+  if(!window.pdfjsLib){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+  const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let out='';
+  for(let i=1;i<=doc.numPages&&out.length<MAX_FILE_CHARS;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();out+=tc.items.map(x=>x.str).join(' ')+'\n'}
+  return out;
+}
+async function addFiles(files){
+  for(const f of files){
+    try{
+      if(f.type.startsWith('image/'))pending.push({type:'image',name:f.name,data:await imgToData(f)});
+      else if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))pending.push({type:'text',name:f.name,text:(await pdfText(f)).slice(0,MAX_FILE_CHARS)});
+      else pending.push({type:'text',name:f.name,text:(await f.text()).slice(0,MAX_FILE_CHARS)});
+    }catch(e){alertSt('Fichier « '+f.name+' » illisible : '+e.message)}
+  }
+  renderAtt();
+}
+function alertSt(t){const c=current();c.msgs.push({role:'assistant',content:t,err:true,t:Date.now()});renderLog()}
+
+/* ---------------- Voix ---------------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+function toggleMic(){
+  if(rec){rec.stop();return}
+  rec=new SR();rec.lang='fr-FR';rec.interimResults=true;rec.continuous=false;const base=$('q').value?$('q').value+' ':'';
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('q').value=base+t;grow()};
+  rec.onend=()=>{rec=null;$('mic').classList.remove('on')};rec.onerror=()=>{};
+  rec.start();$('mic').classList.add('on');
+}
+function say(text){
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g,' (bloc de code) ').replace(/[*#_`>|-]/g,' '));
+  u.lang='fr-FR';const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('fr'));if(v)u.voice=v;speechSynthesis.speak(u);
+}
+
+/* ---------------- Import ChatGPT / Claude / sauvegarde ---------------- */
+let impKind='';
+async function readImport(file){
+  if(/\.zip$/i.test(file.name)||file.type.includes('zip')){
+    if(!window.JSZip)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const z=await JSZip.loadAsync(file);const names=Object.keys(z.files).filter(n=>/(^|\/)conversations[^/]*\.json$/i.test(n));
+    if(!names.length)throw new Error('aucun fichier conversations.json dans ce .zip');
+    let all=[];for(const n of names){const j=JSON.parse(await z.files[n].async('string'));all=all.concat(Array.isArray(j)?j:(j.conversations||[]))}return all;
+  }
+  const j=JSON.parse(await file.text());return Array.isArray(j)?j:(j.conversations||j);
+}
+function fromChatGPT(list){
+  const out=[];
+  for(const cv of list){
+    const map=cv.mapping||{};let node=cv.current_node;const chain=[];
+    if(!node){const ids=Object.keys(map);node=ids.find(id=>!(map[id].children||[]).length)}
+    const seen=new Set();while(node&&map[node]&&!seen.has(node)){seen.add(node);chain.unshift(map[node]);node=map[node].parent}
+    const msgs=[];
+    for(const n of chain){const m=n.message;if(!m||!m.author)continue;const role=m.author.role;if(role!=='user'&&role!=='assistant')continue;
+      const parts=(m.content&&m.content.parts)||[];const text=parts.filter(x=>typeof x==='string').join('\n').trim()||(m.content&&typeof m.content.text==='string'?m.content.text.trim():'');
+      if(!text)continue;msgs.push({role,content:text,t:(m.create_time||cv.create_time||0)*1000})}
+    if(!msgs.length)continue;
+    const t0=(cv.create_time||0)*1000||Date.now(),t1=(cv.update_time||cv.create_time||0)*1000||t0;
+    out.push({id:'gpt-'+(cv.conversation_id||cv.id||uid()),title:(cv.title||'Conversation ChatGPT').slice(0,80),created:t0,updated:t1,msgs,src:'ChatGPT'});
+  }
+  return out;
+}
+function fromClaude(list){
+  const out=[];
+  for(const cv of list){
+    const msgs=[];
+    for(const m of cv.chat_messages||[]){const role=m.sender==='human'?'user':m.sender==='assistant'?'assistant':'';if(!role)continue;
+      let text=(m.text||'').trim();if(!text&&Array.isArray(m.content))text=m.content.filter(x=>x.type==='text').map(x=>x.text).join('\n').trim();
+      if(!text)continue;msgs.push({role,content:text,t:Date.parse(m.created_at)||0})}
+    if(!msgs.length)continue;
+    const t0=Date.parse(cv.created_at)||Date.now(),t1=Date.parse(cv.updated_at)||t0;
+    out.push({id:'cl-'+(cv.uuid||uid()),title:(cv.name||'Conversation Claude').slice(0,80),created:t0,updated:t1,msgs,src:'Claude'});
+  }
+  return out;
+}
+function upsert(list){let n=0;for(const c of list){const i=convs.findIndex(x=>x.id===c.id);if(i>=0)convs[i]=c;else convs.push(c);delete tomb[c.id];DB.put(c);n++}S.set('tomb',tomb);return n}
+async function doImport(file){
+  const st=$('impst');st.textContent='Lecture du fichier…';
+  try{
+    if(impKind==='backup'){
+      const d=JSON.parse(await file.text());if(!d||d.app!=='YaYa')throw new Error('ce n’est pas une sauvegarde YaYa');
+      const n=upsert(d.convs||[]);if(d.settings)applySettings(d.settings,true);if(d.cfg)for(const id in d.cfg){if(cfg[id]||P.some(p=>p.id===id))cfg[id]={...C(id),...d.cfg[id]}}S.set('cfg',cfg);
+      st.textContent='✓ Sauvegarde restaurée : '+n+' conversation(s).';
+    }else{
+      const list=await readImport(file);const conv=impKind==='gpt'?fromChatGPT(list):fromClaude(list);
+      if(!conv.length)throw new Error('aucune conversation reconnue. Vérifie que c’est bien un export '+(impKind==='gpt'?'ChatGPT':'Claude')+'.');
+      const n=upsert(conv);st.textContent='✓ '+n+' conversation(s) importée(s) depuis '+(impKind==='gpt'?'ChatGPT':'Claude')+'. Ouvre ☰ pour les retrouver.';
+    }
+    renderList();renderLog();renderProv();schedulePush();
+  }catch(e){st.textContent='✗ Import impossible : '+e.message}
+}
+function exportBackup(){
+  const d={app:'YaYa',v:2,date:new Date().toISOString(),settings:settingsObj(),cfg,convs};
+  const blob=new Blob([JSON.stringify(d)],{type:'application/json'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='yaya-sauvegarde-'+new Date().toLocaleDateString('fr-CA')+'.json';document.body.appendChild(a);a.click();a.remove();
+  $('impst').textContent='✓ Sauvegarde téléchargée. Elle contient tes clés API : garde-la en lieu sûr.';
+}
+
+/* ---------------- Synchronisation (relais Cloudflare) ---------------- */
+let pushT=0,applying=false;
+const cfSt=t=>{$('cfst').textContent=t};
+function settingsObj(){const models={},off={},keys={};for(const p of P){const c=C(p.id);models[p.id]=c.model;if(c.off)off[p.id]=1;if(c.key)keys[p.id]=c.key}
+  const s={t:S.get('t',0),sys:S.get('sys',''),mem:S.get('mem',''),auto:S.get('auto',true),prov:S.get('prov','fast'),models,off};if(cf.keys)s.keys=keys;return s}
+function applySettings(s,force){
+  if(!s||(!force&&!(s.t>S.get('t',0))))return false;
+  applying=true;
+  if(typeof s.sys==='string'){S.set('sys',s.sys);$('sys').value=s.sys}
+  if(typeof s.mem==='string'){S.set('mem',s.mem);$('mem').value=s.mem}
+  if(typeof s.auto==='boolean'){S.set('auto',s.auto);$('auto').checked=s.auto}
+  if(s.prov)S.set('prov',s.prov);
+  for(const p of P){const c=C(p.id);if(s.models&&s.models[p.id])c.model=s.models[p.id];if(s.keys&&s.keys[p.id])c.key=s.keys[p.id];if(s.off)c.off=!!s.off[p.id]}
+  S.set('cfg',cfg);if(s.t)S.set('t',s.t);applying=false;renderProv();if($('keys').classList.contains('on'))renderKeys();return true;
+}
+function touchSettings(){if(applying)return;S.set('t',Date.now());schedulePush()}
+function schedulePush(){clearTimeout(pushT);if(cf.url&&cf.code)pushT=setTimeout(()=>syncNow(false),4000)}
+function stripForSync(c){return {...c,msgs:c.msgs.map(m=>m.att?{...m,att:m.att.map(a=>a.type==='image'?{type:'image',name:a.name}:a)}:m)}}
+function mergeConvs(remote,rtomb){
+  let changed=false;const byId=new Map(convs.map(c=>[c.id,c]));
+  for(const id in rtomb||{}){if(!tomb[id]||rtomb[id]>tomb[id])tomb[id]=rtomb[id]}
+  for(const rc of remote||[]){const lc=byId.get(rc.id);
+    if(!lc){if(!(tomb[rc.id]>=rc.updated)){convs.push(rc);byId.set(rc.id,rc);DB.put(rc);changed=true}}
+    else if(rc.updated>lc.updated){/* garde les images locales */const keep=new Map();for(const m of lc.msgs)for(const a of m.att||[])if(a.data)keep.set(m.t+'|'+a.name,a.data);
+      for(const m of rc.msgs)for(const a of m.att||[])if(!a.data&&keep.has(m.t+'|'+a.name))a.data=keep.get(m.t+'|'+a.name);
+      Object.assign(lc,rc);DB.put(lc);changed=true}}
+  for(const id in tomb){const i=convs.findIndex(c=>c.id===id);if(i>=0&&tomb[id]>=convs[i].updated){DB.del(id);convs.splice(i,1);changed=true}}
+  S.set('tomb',tomb);if(cur&&!convs.includes(cur))cur=convs[0]||null;return changed;
+}
+async function syncReq(method,body){
+  const r=await fetch(cf.url+'/sync',{method,headers:{'X-Sync-Token':cf.code,'Content-Type':'application/json'},body});
+  if(!r.ok){let t='';try{t=(await r.json()).error||''}catch(e){}throw new Error(t||'HTTP '+r.status)}return r.json();
+}
+let syncing=false;
+async function syncNow(manual){
+  if(!cf.url||!cf.code){if(manual)cfSt('✗ Remplis l’adresse du relais et le code de synchro.');return}
+  if(syncing||busy){if(!busy)return;schedulePush();return}
+  syncing=true;if(manual)cfSt('Synchronisation…');
+  try{
+    let d=await syncReq('GET');
+    if(d&&!d.v2&&Array.isArray(d.hist)){d={v2:1,settings:{...d,t:d.t,mem:undefined},convs:d.hist.length?[{id:'ancienne',title:'Conversation (version 1)',created:d.t||Date.now(),updated:d.t||Date.now(),msgs:d.hist}]:[],tomb:{}}}
+    const ch1=d?mergeConvs(d.convs,d.tomb):false;const ch2=d?applySettings(d.settings,false):false;
+    if(ch1||ch2){renderList();renderLog()}
+    let all=convs.filter(c=>c.msgs.length).map(stripForSync);
+    let body=JSON.stringify({v2:1,settings:settingsObj(),convs:all,tomb});let note='';
+    if(body.length>18e6){all=all.filter(c=>!c.src);body=JSON.stringify({v2:1,settings:settingsObj(),convs:all,tomb});note=' (conversations importées non synchronisées : trop volumineuses)'}
+    await syncReq('PUT',body);
+    cfSt('✓ Synchronisé ('+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+')'+note);
+  }catch(e){cfSt('✗ Synchronisation impossible : '+e.message)}
+  finally{syncing=false}
 }
 async function cfTest(){
   if(!cf.url){cfSt('✗ Colle d’abord l’adresse de ton relais.');return}
   cfSt('Test en cours…');
   try{const r=await fetch(cf.url+'/');const j=await r.json();if(!j.ok)throw new Error('réponse inattendue');
-    cfSt((j.synchro?'✓ Relais OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée sur Cloudflare (KV ou secret manquant).')+(j.workersAI?' Workers AI prêt.':j.workersAI===false?' Workers AI : liaison AI pas encore ajoutée.':' Workers AI : mets à jour le relais (version 1.2).'))}
+    cfSt((j.synchro?'✓ Relais OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée (KV ou secret manquant).')+(j.workersAI?' Workers AI prêt.':j.workersAI===false?' Workers AI : liaison AI absente.':''))}
   catch(e){cfSt('✗ Relais injoignable : vérifie l’adresse ('+e.message+')')}
 }
 function cfSave(){
   let u=$('cfurl').value.trim().replace(/\/+$/,'');if(u&&!/^https?:\/\//.test(u))u='https://'+u;
-  cf={url:u,code:$('cfcode').value.trim(),keys:$('cfkeys').checked};S.set('cf',cf);
-  $('cfdot').classList.toggle('on',!!cf.url);renderProv();
+  cf={url:u,code:$('cfcode').value.trim(),keys:$('cfkeys').checked};S.set('cf',cf);$('cfdot').classList.toggle('on',!!cf.url);renderProv();
 }
-function renderLog(){
-  if(!hist.length){$('log').innerHTML=$('log').dataset.empty||$('log').innerHTML;return}
-  $('log').innerHTML=hist.map(h=>`<div class="m ${h.role==='user'?'u':'a'}${h.err?' err':''}">${h.role==='user'?esc(h.content):md(h.content)}${h.via?`<small>${esc(h.via)}</small>`:''}</div>`).join('');
-  $('log').scrollTop=1e9;
+
+/* ---------------- Réglages : fournisseurs ---------------- */
+function renderProv(){
+  const r=ready(),curv=S.get('prov','fast');
+  $('prov').innerHTML=`<option value="fast">⚡ Rapide (automatique)</option><option value="smart">🧠 Puissant (automatique)</option>`+r.map(p=>`<option value="${p.id}">${esc(p.n)} · ${esc(C(p.id).model)}</option>`).join('');
+  $('prov').value=[...$('prov').options].some(o=>o.value===curv)?curv:'fast';
 }
-const WAIT_S=60; // secondes sans aucune nouvelle du fournisseur avant de passer au suivant
-async function call(p,msgs,onTok){
-  const c=C(p.id),ac=new AbortController();let tm=0;
-  const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),WAIT_S*1000)};
-  try{
-  arm();
-  const r=await req(p,'/chat/completions',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model,messages:msgs,stream:true})});
-  if(!r.ok){let t='';try{t=(await r.text()).slice(0,300)}catch(e){}throw new Error('HTTP '+r.status+' '+t)}
-  const ct=r.headers.get('Content-Type')||'';
-  if(!ct.includes('event-stream')){
-    const raw=await r.text();let out='';
-    try{const j=JSON.parse(raw);out=j.choices?.[0]?.message?.content||j.choices?.[0]?.delta?.content||''}catch(e){
-      for(const l of raw.split('\n')){const s=l.trim();if(!s.startsWith('data:'))continue;const d=s.slice(5).trim();if(d==='[DONE]')continue;try{out+=JSON.parse(d).choices?.[0]?.delta?.content||''}catch(e2){}}}
-    if(!out)throw new Error('Réponse vide ou illisible : '+raw.slice(0,160));
-    onTok(out);return out;
-  }
-  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='',seen='';
-  for(;;){const {done,value}=await rd.read();if(done)break;arm();const chunk=dec.decode(value,{stream:true});if(seen.length<300)seen+=chunk;buf+=chunk;
-    const lines=buf.split('\n');buf=lines.pop();
-    for(const l of lines){const s=l.trim();if(!s.startsWith('data:'))continue;const d=s.slice(5).trim();if(d==='[DONE]')continue;
-      try{const j=JSON.parse(d);const tok=j.choices?.[0]?.delta?.content||'';if(tok){out+=tok;onTok(out)}}catch(e){}}}
-  if(!out)throw new Error('Réponse vide : '+seen.replace(/\s+/g,' ').slice(0,160));
-  return out;
-  }catch(e){if(e.name==='AbortError')throw new Error('pas de réponse après '+WAIT_S+' s');throw e}
-  finally{clearTimeout(tm)}
+function renderKeys(){
+  $('plist').innerHTML=P.map((p,i)=>`<div class="p"><h3><span class="dot ${(C(p.id).key||p.nk)&&!C(p.id).off?'on':''}"></span>${i+1}. ${esc(p.n)}</h3>
+  <p>${esc(p.d)} <a href="${p.k}" target="_blank" rel="noopener">${p.cfai?'Catalogue':'Obtenir la clé'}</a></p>
+  <label class="lab"><input type="checkbox" data-on="${p.id}" ${C(p.id).off?'':'checked'}> Utiliser ce fournisseur</label>
+  ${p.cfai?'':`<div class="row"><input type="password" autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="${p.nk?'Clé facultative':'Colle ta clé ici'}" value="${esc(C(p.id).key)}" autocomplete="off"></div>`}
+  <div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button type="button" data-t="${p.id}">Tester</button><button type="button" data-l="${p.id}">Modèles</button></div>
+  <div class="st" id="st_${p.id}"></div></div>`).join('');
 }
-async function send(text){
-  if(busy||!text.trim())return;
-  const r=ready();if(!r.length){$('keys').classList.add('on');return}
-  busy=true;$('send').disabled=true;
-  hist.push({role:'user',content:text});
-  const ans={role:'assistant',content:'…'};hist.push(ans);renderLog();
-  const sys=S.get('sys','').trim();
-  const id='Ton nom est YaYa. Si on te demande ton nom ou qui tu es, réponds que tu t’appelles YaYa.';
-  const msgs=[{role:'system',content:id+(sys?'\n'+sys:'')}].concat(hist.slice(0,-1).filter(h=>!h.err).map(h=>({role:h.role,content:h.content})).slice(-20));
-  const first=r.find(p=>p.id===$('prov').value)||r[0];
-  const order=$('auto').checked?[first,...r.filter(p=>p!==first)]:[first];
-  const errs=[];
-  for(const p of order){
-    try{
-      ans.content='…';ans.err=false;
-      ans.content=await call(p,msgs,t=>{ans.content=t;const el=$('log').lastElementChild;if(el){el.innerHTML=md(t);$('log').scrollTop=1e9}});
-      ans.via=p.n+' · '+C(p.id).model+(errs.length?' (après '+errs.length+' échec·s)':'');errs.length=0;break;
-    }catch(e){errs.push(p.n+' : '+(/Failed to fetch|Load failed/.test(e.message)?'bloqué par le navigateur (CORS) ou hors ligne':e.message))}
-  }
-  if(errs.length){ans.err=true;ans.content='Erreur\n'+errs.join('\n');ans.via=''}
-  S.set('hist',hist);renderLog();busy=false;$('send').disabled=false;touch();
-}
+function save(){S.set('cfg',cfg);renderProv();touchSettings()}
 async function test(id){
-  const p=P.find(x=>x.id===id),st=$('st_'+id);if(p.cfai&&!(cf.url&&cf.code)){st.textContent='✗ Remplis d’abord l’adresse du relais et le code de synchro, en haut.';return}if(p.r&&!cf.url){st.textContent='✗ Ajoute d’abord l’adresse de ton relais Cloudflare, en haut.';return}st.textContent='Test en cours…';
+  const p=P.find(x=>x.id===id),st=$('st_'+id);
+  if(p.cfai&&!(cf.url&&cf.code)){st.textContent='✗ Remplis d’abord l’adresse du relais et le code de synchro, en haut.';return}
+  if(p.r&&!cf.url){st.textContent='✗ Ajoute d’abord l’adresse de ton relais Cloudflare, en haut.';return}
+  st.textContent='Test en cours…';
   try{const t=await call(p,[{role:'user',content:'Réponds juste : OK'}],()=>{});st.textContent='✓ Fonctionne : '+t.slice(0,60)}
-  catch(e){st.textContent='✗ '+e.message.slice(0,200)}
+  catch(e){st.textContent='✗ '+e.message.slice(0,220)}
 }
 async function models(id){
   const p=P.find(x=>x.id===id),st=$('st_'+id);st.textContent='Chargement…';
-  try{if((p.r||p.cfai)&&!cf.url)throw new Error('ajoute d’abord l’adresse de ton relais');const r=await req(p,p.ml||'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
+  try{if((p.r||p.cfai)&&!cf.url)throw new Error('ajoute d’abord l’adresse de ton relais');
+    const r=await req(p,p.ml||'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();let ids=(Array.isArray(j)?j:(j.data||j.models||[])).map(m=>m.id||m.name).filter(Boolean);
     if(id==='openrouter'){const f=ids.filter(x=>x.endsWith(':free'));if(f.length)ids=f}
-    st.textContent=ids.length?'Disponibles : '+ids.slice(0,40).join(', '):'Aucun modèle listé';}
+    st.textContent=ids.length?'Disponibles : '+ids.slice(0,60).join(', '):'Aucun modèle listé';}
   catch(e){st.textContent='Liste indisponible ('+e.message+') — consulte la doc du fournisseur.'}
 }
-$('log').dataset.empty=$('log').innerHTML;
+function openKeys(){renderKeys();$('keys').classList.add('on')}
+
+/* ---------------- Événements ---------------- */
+function grow(){$('q').style.height='auto';$('q').style.height=Math.min($('q').scrollHeight,160)+'px'}
+$('f').onsubmit=e=>{e.preventDefault();if(busy){stopper&&stopper.abort();return}const t=$('q').value;$('q').value='';grow();send(t)};
+$('q').addEventListener('input',grow);
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!('ontouchstart' in window)){e.preventDefault();$('f').requestSubmit()}});
+$('attach').onclick=()=>$('file').click();
+$('file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+$('att').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){pending.splice(+b.dataset.rm,1);renderAtt()}};
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length&&document.activeElement===$('q')){e.preventDefault();addFiles(fs)}});
+if(SR){$('mic').hidden=false;$('mic').onclick=toggleMic}
+$('log').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=current();
+  if(b.dataset.copy)copy(c.msgs[+b.dataset.copy].content,b);
+  if(b.dataset.say)say(c.msgs[+b.dataset.say].content);
+  if(b.dataset.regen&&!busy){c.msgs.splice(+b.dataset.regen,1);send('',true)}};
+$('new').onclick=$('new2').onclick=()=>{const c=current();if(c.msgs.length)newConv();setConv(cur);renderList()};
+$('openDrawer').onclick=()=>{renderList();$('drawer').classList.add('on');$('csearch').focus()};
+$('closeDrawer').onclick=()=>$('drawer').classList.remove('on');
+$('csearch').oninput=renderList;
+$('clist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.open){const c=convs.find(x=>x.id===b.dataset.open);if(c)setConv(c)}
+  if(b.dataset.del){if(b.dataset.c){delConv(b.dataset.del)}else{b.dataset.c=1;b.textContent='Sûr ?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='🗑'}},3000)}}
+  if(b.dataset.ren){const c=convs.find(x=>x.id===b.dataset.ren);if(!c)return;const row=b.closest('.ci');row.innerHTML=`<input value="${esc(c.title)}" style="flex:1" aria-label="Nouveau titre"><button type="button" class="pri">OK</button>`;const inp=row.querySelector('input');inp.focus();inp.select();
+    const ok=()=>{c.title=inp.value.trim()||c.title;touchConv(c);renderList();renderLog()};row.querySelector('button').onclick=ok;inp.onkeydown=ev=>{if(ev.key==='Enter')ok()}}};
+$('openKeys').onclick=openKeys;
+$('closeKeys').onclick=()=>{$('keys').classList.remove('on');renderProv();renderLog()};
 $('plist').addEventListener('change',e=>{const t=e.target;if(t.dataset.on){const p=P.find(x=>x.id===t.dataset.on),c=C(p.id);c.off=!t.checked;t.closest('.p').querySelector('.dot').classList.toggle('on',!c.off&&!!(c.key||p.nk));save()}});
-$('plist').addEventListener('input',e=>{const t=e.target;if(t.dataset.k){const p=P.find(x=>x.id===t.dataset.k);C(t.dataset.k).key=t.value.trim();t.closest('.p').querySelector('.dot').classList.toggle('on',!C(p.id).off&&!!(t.value.trim()||p.nk))}if(t.dataset.m)C(t.dataset.m).model=t.value.trim();save()});
+$('plist').addEventListener('input',e=>{const t=e.target;if(t.dataset.k){const p=P.find(x=>x.id===t.dataset.k);C(p.id).key=t.value.trim();t.closest('.p').querySelector('.dot').classList.toggle('on',!C(p.id).off&&!!(t.value.trim()||p.nk))}if(t.dataset.m)C(t.dataset.m).model=t.value.trim();save()});
 $('plist').addEventListener('click',e=>{const b=e.target;if(b.dataset.t)test(b.dataset.t);if(b.dataset.l)models(b.dataset.l)});
-$('openKeys').onclick=()=>{renderKeys();$('keys').classList.add('on')};
-$('closeKeys').onclick=()=>{$('keys').classList.remove('on');renderProv()};
-$('wipe').onclick=()=>{if($('wipe').dataset.c){cfg={};save();renderKeys();$('wipe').textContent='Effacer toutes les clés';delete $('wipe').dataset.c}else{$('wipe').dataset.c=1;$('wipe').textContent='Appuie encore pour confirmer'}};
-$('prov').onchange=()=>S.set('prov',$('prov').value);
-$('auto').checked=S.get('auto',true);$('auto').onchange=()=>S.set('auto',$('auto').checked);
-$('sys').value=S.get('sys','');$('sys').oninput=()=>{S.set('sys',$('sys').value);touch()};
-$('new').onclick=()=>{hist=[];S.set('hist',hist);renderLog();touch()};
-$('f').onsubmit=e=>{e.preventDefault();const t=$('q').value;$('q').value='';$('q').style.height='';send(t)};
-$('q').addEventListener('input',()=>{$('q').style.height='auto';$('q').style.height=Math.min($('q').scrollHeight,140)+'px'});
+$('wipe').onclick=()=>{if($('wipe').dataset.c){for(const id in cfg)cfg[id].key='';save();renderKeys();$('wipe').textContent='Effacer toutes les clés';delete $('wipe').dataset.c}else{$('wipe').dataset.c=1;$('wipe').textContent='Appuie encore pour confirmer'}};
+$('prov').onchange=()=>{S.set('prov',$('prov').value);touchSettings()};
+$('auto').checked=S.get('auto',true);$('auto').onchange=()=>{S.set('auto',$('auto').checked);touchSettings()};
+$('sys').value=S.get('sys','');$('sys').oninput=()=>{S.set('sys',$('sys').value);touchSettings()};
+$('mem').value=S.get('mem','');$('mem').oninput=()=>{S.set('mem',$('mem').value);touchSettings()};
 $('cfurl').value=cf.url;$('cfcode').value=cf.code;$('cfkeys').checked=!!cf.keys;$('cfdot').classList.toggle('on',!!cf.url);
 for(const id of ['cfurl','cfcode'])$(id).addEventListener('change',cfSave);
-$('cfkeys').onchange=()=>{cfSave();touch()};
-$('cfgen').onclick=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);$('cfcode').value=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');$('cfcode').type='text';cfSave();cfSt('Code généré. Copie-le : tu dois le coller dans Cloudflare (secret SYNC_TOKEN) et sur ton autre appareil.')};
+$('cfkeys').onchange=()=>{cfSave();touchSettings()};
+$('cfgen').onclick=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);$('cfcode').value=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');$('cfcode').type='text';cfSave();cfSt('Code généré. Copie-le : il faut le coller dans Cloudflare (secret SYNC_TOKEN) et sur ton autre appareil.')};
 $('cftest').onclick=()=>{cfSave();cfTest()};
-$('cfpush').onclick=()=>{cfSave();push(true)};
-$('cfpull').onclick=()=>{cfSave();pull(true)};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull(false)});
-renderProv();renderLog();pull(false);
+$('cfsync').onclick=()=>{cfSave();syncNow(true)};
+$('impGpt').onclick=()=>{impKind='gpt';$('impfile').click()};
+$('impClaude').onclick=()=>{impKind='claude';$('impfile').click()};
+$('bkImport').onclick=()=>{impKind='backup';$('impfile').click()};
+$('bkExport').onclick=exportBackup;
+$('impfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)doImport(f)};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow(false)});
+
+/* ---------------- Démarrage ---------------- */
+(async()=>{
+  await DB.open();convs=await DB.all();
+  const old=S.get('hist',null);
+  if(Array.isArray(old)&&old.length&&!convs.some(c=>c.id==='ancienne')){const c={id:'ancienne',title:'Conversation (version 1)',created:Date.now(),updated:Date.now(),msgs:old};convs.push(c);DB.put(c);S.set('hist',[])}
+  convs.sort((a,b)=>b.updated-a.updated);
+  cur=convs.find(c=>c.id===S.get('cur',''))||null;
+  if(!cur){cur=newConv()}
+  renderProv();renderLog();syncNow(false);
+})();
 }
 </script>
 </body>
