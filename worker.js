@@ -18,10 +18,10 @@ const ALLOWED_HOSTS = [
 
 // Modèles Workers AI proposés dans YaYa (tu peux en utiliser d'autres du catalogue Cloudflare).
 const AI_MODELS = [
-  '@cf/meta/llama-3.1-8b-instruct',
-  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-  '@cf/mistral/mistral-7b-instruct-v0.1',
-  '@cf/qwen/qwen1.5-14b-chat-awq'
+  '@cf/zai-org/glm-4.7-flash',
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/nvidia/nemotron-3-120b-a12b',
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 ];
 
 const MAX_SYNC_BYTES = 20 * 1024 * 1024; // le KV accepte jusqu'à 25 Mo par valeur
