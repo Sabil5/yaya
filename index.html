@@ -95,9 +95,12 @@ const P=[
  {id:'groq',n:'Groq',u:'https://api.groq.com/openai/v1',m:'openai/gpt-oss-120b',k:'https://console.groq.com/keys',d:'Gratuit et très rapide. Modèles open source.'},
  {id:'openrouter',n:'OpenRouter',u:'https://openrouter.ai/api/v1',m:'recursive/flint-latest:free',k:'https://openrouter.ai/keys',d:'Modèles « :free » gratuits (environ 50 requêtes par jour).'},
  {id:'cohere',n:'Cohere',u:'https://api.cohere.ai/compatibility/v1',m:'command-a-03-2025',k:'https://dashboard.cohere.com/api-keys',d:'Clé d’essai gratuite, usage non commercial.'},
- {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'openai/gpt-4.1-mini',k:'https://github.com/settings/personal-access-tokens',d:'Jeton GitHub gratuit (droit Models). Passe par ton relais Cloudflare.',r:1,hd:{'Accept':'application/vnd.github+json'},ml:'https://models.github.ai/catalog/models'},
+ {id:'zai',n:'Z.ai (GLM)',u:'https://api.z.ai/api/paas/v4',m:'glm-4.7-flash',k:'https://z.ai',d:'Modèles Flash gratuits (1 requête à la fois). Clé : profil → API Keys. Passe par ton relais.',r:1},
+ {id:'pollinations',n:'Pollinations',u:'https://gen.pollinations.ai/v1',m:'openai',k:'https://enter.pollinations.ai',d:'Fonctionne sans clé (lent, limité). Une clé gratuite donne plus de requêtes.',nk:1},
+ {id:'cfai',n:'Cloudflare Workers AI',u:'',m:'@cf/meta/llama-3.1-8b-instruct',k:'https://developers.cloudflare.com/workers-ai/models/',d:'Sans clé, via ton relais : 10 000 neurones gratuits par jour. Demande la liaison AI dans Cloudflare.',nk:1,cfai:1},
+ {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'meta/llama-3.3-70b-instruct',k:'https://build.nvidia.com',d:'Passe par ton relais Cloudflare. Grand catalogue de modèles.',r:1},
  {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'Meta-Llama-3.3-70B-Instruct',k:'https://cloud.sambanova.ai/apis',d:'Passe par ton relais Cloudflare.',r:1},
- {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'meta/llama-3.3-70b-instruct',k:'https://build.nvidia.com',d:'Passe par ton relais Cloudflare.',r:1},
+ {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'openai/gpt-4.1-mini',k:'https://github.com/settings/personal-access-tokens',d:'Ne répond pas correctement pour l’instant, même via le relais.',r:1,hd:{'Accept':'application/vnd.github+json'},ml:'https://models.github.ai/catalog/models'},
  {id:'mistral',n:'Mistral (FR)',u:'https://api.mistral.ai/v1',m:'mistral-small-latest',k:'https://console.mistral.ai/api-keys',d:'Payant : l’API demande d’activer le paiement à l’usage.'},
  {id:'cerebras',n:'Cerebras',u:'https://api.cerebras.ai/v1',m:'qwen-3.8-27b',k:'https://cloud.cerebras.ai',d:'Demande une carte bancaire (5 $ de crédits offerts).'},
  {id:'hf',n:'Hugging Face',u:'https://router.huggingface.co/v1',m:'openai/gpt-oss-120b',k:'https://huggingface.co/settings/tokens',d:'Demande des crédits prépayés ou l’abonnement PRO.'}
@@ -107,12 +110,14 @@ let cfg=S.get('cfg',{}),hist=S.get('hist',[]),busy=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const C=id=>cfg[id]||(cfg[id]={key:'',model:P.find(p=>p.id===id).m});
-const ready=()=>P.filter(p=>C(p.id).key&&(!p.r||cf.url));
+const ready=()=>P.filter(p=>{const c=C(p.id);return !c.off&&(c.key||p.nk)&&(!p.r||cf.url)&&(!p.cfai||(cf.url&&cf.code))});
 let cf=S.get('cf',{url:'',code:'',keys:false});
 const relayFor=p=>p.r&&cf.url;
 function req(p,path,opt){
-  const url=/^https?:/.test(path)?path:p.u+path;
   const headers={...(p.hd||{}),...(opt.headers||{})};
+  if(!C(p.id).key)delete headers.Authorization;
+  if(p.cfai)return fetch(cf.url+'/ai'+path,{...opt,headers:{...headers,'X-Sync-Token':cf.code}});
+  const url=/^https?:/.test(path)?path:p.u+path;
   if(!relayFor(p))return fetch(url,{...opt,headers});
   return fetch(cf.url+'/proxy',{...opt,headers:{...headers,'X-Target':url}});
 }
@@ -128,9 +133,10 @@ function renderProv(){
   if(r.some(p=>p.id===cur))$('prov').value=cur;
 }
 function renderKeys(){
-  $('plist').innerHTML=P.map((p,i)=>`<div class="p"><h3><span class="dot ${C(p.id).key?'on':''}"></span>${i+1}. ${esc(p.n)}</h3>
+  $('plist').innerHTML=P.map((p,i)=>`<div class="p"><h3><span class="dot ${(C(p.id).key||p.nk)&&!C(p.id).off?'on':''}"></span>${i+1}. ${esc(p.n)}</h3>
   <p>${esc(p.d)} <a href="${p.k}" target="_blank" rel="noopener">Obtenir la clé</a></p>
-  <div class="row"><input type="password" autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="Colle ta clé ici" value="${esc(C(p.id).key)}" autocomplete="off"></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" data-on="${p.id}" ${C(p.id).off?'':'checked'}> Utiliser ce fournisseur</label>
+  ${p.cfai?'':`<div class="row"><input type="password" autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="${p.nk?'Clé facultative':'Colle ta clé ici'}" value="${esc(C(p.id).key)}" autocomplete="off"></div>`}
   <div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button data-t="${p.id}">Tester</button><button data-l="${p.id}">Modèles</button></div>
   <div class="st" id="st_${p.id}"></div></div>`).join('');
 }
@@ -139,8 +145,8 @@ let pushT=0,applying=false;
 const cfSt=t=>{const e=$('cfst');if(e)e.textContent=t};
 function touch(){if(applying)return;S.set('t',Date.now());clearTimeout(pushT);if(cf.url&&cf.code)pushT=setTimeout(()=>push(false),3000)}
 function payload(){
-  const models={},keys={};for(const p of P){const c=C(p.id);models[p.id]=c.model;if(c.key)keys[p.id]=c.key}
-  const d={v:1,t:S.get('t',Date.now()),hist,sys:S.get('sys',''),auto:S.get('auto',true),prov:S.get('prov',''),models};
+  const models={},keys={},off={};for(const p of P){const c=C(p.id);models[p.id]=c.model;if(c.off)off[p.id]=1;if(c.key)keys[p.id]=c.key}
+  const d={v:1,t:S.get('t',Date.now()),hist,sys:S.get('sys',''),auto:S.get('auto',true),prov:S.get('prov',''),models,off};
   if(cf.keys)d.keys=keys;return d;
 }
 async function sync(method,body){
@@ -164,7 +170,7 @@ async function pull(force){
     if(typeof d.sys==='string'){S.set('sys',d.sys);$('sys').value=d.sys}
     if(typeof d.auto==='boolean'){S.set('auto',d.auto);$('auto').checked=d.auto}
     if(d.prov)S.set('prov',d.prov);
-    for(const p of P){const c=C(p.id);if(d.models&&d.models[p.id])c.model=d.models[p.id];if(d.keys&&d.keys[p.id])c.key=d.keys[p.id]}
+    for(const p of P){const c=C(p.id);if(d.models&&d.models[p.id])c.model=d.models[p.id];if(d.keys&&d.keys[p.id])c.key=d.keys[p.id];if(d.off)c.off=!!d.off[p.id]}
     S.set('cfg',cfg);S.set('t',d.t);renderProv();renderLog();if($('keys').classList.contains('on'))renderKeys();
     applying=false;cfSt('✓ Récupéré depuis le cloud');
   }catch(e){applying=false;cfSt('✗ Récupération impossible : '+e.message)}
@@ -173,7 +179,7 @@ async function cfTest(){
   if(!cf.url){cfSt('✗ Colle d’abord l’adresse de ton relais.');return}
   cfSt('Test en cours…');
   try{const r=await fetch(cf.url+'/');const j=await r.json();if(!j.ok)throw new Error('réponse inattendue');
-    cfSt(j.synchro?'✓ Relais OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée sur Cloudflare (KV ou secret manquant).')}
+    cfSt((j.synchro?'✓ Relais OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée sur Cloudflare (KV ou secret manquant).')+(j.workersAI?' Workers AI prêt.':j.workersAI===false?' Workers AI : liaison AI pas encore ajoutée.':' Workers AI : mets à jour le relais (version 1.2).'))}
   catch(e){cfSt('✗ Relais injoignable : vérifie l’adresse ('+e.message+')')}
 }
 function cfSave(){
@@ -235,20 +241,21 @@ async function send(text){
   S.set('hist',hist);renderLog();busy=false;$('send').disabled=false;touch();
 }
 async function test(id){
-  const p=P.find(x=>x.id===id),st=$('st_'+id);if(p.r&&!cf.url){st.textContent='✗ Ajoute d’abord l’adresse de ton relais Cloudflare, en haut.';return}st.textContent='Test en cours…';
+  const p=P.find(x=>x.id===id),st=$('st_'+id);if(p.cfai&&!(cf.url&&cf.code)){st.textContent='✗ Remplis d’abord l’adresse du relais et le code de synchro, en haut.';return}if(p.r&&!cf.url){st.textContent='✗ Ajoute d’abord l’adresse de ton relais Cloudflare, en haut.';return}st.textContent='Test en cours…';
   try{const t=await call(p,[{role:'user',content:'Réponds juste : OK'}],()=>{});st.textContent='✓ Fonctionne : '+t.slice(0,60)}
   catch(e){st.textContent='✗ '+e.message.slice(0,200)}
 }
 async function models(id){
   const p=P.find(x=>x.id===id),st=$('st_'+id);st.textContent='Chargement…';
-  try{if(p.r&&!cf.url)throw new Error('ajoute d’abord l’adresse de ton relais');const r=await req(p,p.ml||'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
+  try{if((p.r||p.cfai)&&!cf.url)throw new Error('ajoute d’abord l’adresse de ton relais');const r=await req(p,p.ml||'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();let ids=(Array.isArray(j)?j:(j.data||j.models||[])).map(m=>m.id||m.name).filter(Boolean);
     if(id==='openrouter'){const f=ids.filter(x=>x.endsWith(':free'));if(f.length)ids=f}
     st.textContent=ids.length?'Disponibles : '+ids.slice(0,40).join(', '):'Aucun modèle listé';}
   catch(e){st.textContent='Liste indisponible ('+e.message+') — consulte la doc du fournisseur.'}
 }
 $('log').dataset.empty=$('log').innerHTML;
-$('plist').addEventListener('input',e=>{const t=e.target;if(t.dataset.k){C(t.dataset.k).key=t.value.trim();t.closest('.p').querySelector('.dot').classList.toggle('on',!!t.value.trim())}if(t.dataset.m)C(t.dataset.m).model=t.value.trim();save()});
+$('plist').addEventListener('change',e=>{const t=e.target;if(t.dataset.on){const p=P.find(x=>x.id===t.dataset.on),c=C(p.id);c.off=!t.checked;t.closest('.p').querySelector('.dot').classList.toggle('on',!c.off&&!!(c.key||p.nk));save()}});
+$('plist').addEventListener('input',e=>{const t=e.target;if(t.dataset.k){const p=P.find(x=>x.id===t.dataset.k);C(t.dataset.k).key=t.value.trim();t.closest('.p').querySelector('.dot').classList.toggle('on',!C(p.id).off&&!!(t.value.trim()||p.nk))}if(t.dataset.m)C(t.dataset.m).model=t.value.trim();save()});
 $('plist').addEventListener('click',e=>{const b=e.target;if(b.dataset.t)test(b.dataset.t);if(b.dataset.l)models(b.dataset.l)});
 $('openKeys').onclick=()=>{renderKeys();$('keys').classList.add('on')};
 $('closeKeys').onclick=()=>{$('keys').classList.remove('on');renderProv()};

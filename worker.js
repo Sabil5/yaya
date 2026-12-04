@@ -1,8 +1,9 @@
-// YaYa — relais Cloudflare (licence MIT) — version 1.1
+// YaYa — relais Cloudflare (licence MIT) — version 1.2
 // 1) /proxy : transmet les requêtes de YaYa aux fournisseurs qui bloquent les navigateurs
 //    (GitHub Models, SambaNova, NVIDIA). Ta clé passe par le relais mais n'y est jamais stockée.
 // 2) /sync  : garde une copie de tes conversations pour synchroniser PC et iPhone.
 //    Protégé par ton code de synchro (secret SYNC_TOKEN) et stocké dans ton KV (liaison SYNC).
+// 3) /ai    : utilise Cloudflare Workers AI (liaison AI) sans clé, protégé par le même code.
 
 // Seule ta page YaYa peut utiliser le relais. Change cette adresse si ton lien change.
 const ALLOWED_ORIGINS = ['https://sabil5.github.io'];
@@ -11,7 +12,16 @@ const ALLOWED_ORIGINS = ['https://sabil5.github.io'];
 const ALLOWED_HOSTS = [
   'models.github.ai', 'api.sambanova.ai', 'integrate.api.nvidia.com',
   'api.groq.com', 'generativelanguage.googleapis.com', 'openrouter.ai',
-  'api.cohere.ai', 'api.cerebras.ai', 'api.mistral.ai', 'router.huggingface.co'
+  'api.cohere.ai', 'api.cerebras.ai', 'api.mistral.ai', 'router.huggingface.co',
+  'api.z.ai', 'gen.pollinations.ai'
+];
+
+// Modèles Workers AI proposés dans YaYa (tu peux en utiliser d'autres du catalogue Cloudflare).
+const AI_MODELS = [
+  '@cf/meta/llama-3.1-8b-instruct',
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  '@cf/mistral/mistral-7b-instruct-v0.1',
+  '@cf/qwen/qwen1.5-14b-chat-awq'
 ];
 
 const MAX_SYNC_BYTES = 20 * 1024 * 1024; // le KV accepte jusqu'à 25 Mo par valeur
@@ -45,7 +55,8 @@ export default {
       return json({
         ok: true,
         app: 'Relais YaYa',
-        synchro: Boolean(env.SYNC && env.SYNC_TOKEN)
+        synchro: Boolean(env.SYNC && env.SYNC_TOKEN),
+        workersAI: Boolean(env.AI)
       }, 200, h);
     }
 
@@ -83,6 +94,34 @@ export default {
       const out = new Headers(h);
       out.set('Content-Type', upstream.headers.get('Content-Type') || 'application/json');
       return new Response(upstream.body, { status: upstream.status, headers: out });
+    }
+
+    // ---------- Cloudflare Workers AI ----------
+    if (url.pathname.startsWith('/ai/')) {
+      if (!env.SYNC_TOKEN || req.headers.get('X-Sync-Token') !== env.SYNC_TOKEN) {
+        return json({ error: 'Code de synchro incorrect ou absent' }, 401, h);
+      }
+      if (url.pathname === '/ai/models') {
+        return json({ data: AI_MODELS.map(id => ({ id })) }, 200, h);
+      }
+      if (url.pathname === '/ai/chat/completions' && req.method === 'POST') {
+        if (!env.AI) return json({ error: 'Liaison Workers AI manquante (nom de variable : AI)' }, 501, h);
+        let body;
+        try { body = await req.json(); } catch (e) { return json({ error: 'Requête invalide' }, 400, h); }
+        const model = body.model || AI_MODELS[0];
+        try {
+          const r = await env.AI.run(model, { messages: body.messages || [], max_tokens: 2048 });
+          const text = typeof r === 'string' ? r
+            : (r && (r.response ?? r.choices?.[0]?.message?.content)) || '';
+          return json({
+            object: 'chat.completion', model,
+            choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }]
+          }, 200, h);
+        } catch (e) {
+          return json({ error: 'Workers AI : ' + e.message }, 502, h);
+        }
+      }
+      return json({ error: 'Introuvable' }, 404, h);
     }
 
     // ---------- Synchronisation ----------
