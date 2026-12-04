@@ -104,7 +104,7 @@ textarea.full{width:100%}
 <main id="log"></main>
 <div id="att"></div>
 <form id="f">
-  <input type="file" id="file" multiple hidden accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.lua,.luau">
+  <input type="file" id="file" multiple hidden accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.lua,.luau">
   <button type="button" class="ico" id="attach" aria-label="Joindre un fichier">📎</button>
   <button type="button" class="ico" id="mic" aria-label="Dicter" hidden>🎤</button>
   <textarea id="q" rows="1" placeholder="Écris ton message…" aria-label="Message"></textarea>
@@ -193,7 +193,9 @@ const ORDER={
   smart:['nvidia','groq','gemini','zai','cohere','openrouter','cfai'],
   vision:['gemini','openrouter','groq','nvidia']
 };
-const WAIT_S=60, MAX_CTX=24000, MAX_FILE_CHARS=60000;
+const WAIT_S=60, MAX_CTX=24000, MAX_FILE_CHARS=150000;
+// Taille maximale (en caractères) qu'on envoie à chaque fournisseur gratuit : au-delà, les fichiers sont raccourcis.
+const CTX={gemini:400000,groq:14000,cfai:60000,cohere:150000,openrouter:60000,zai:80000,nvidia:80000};
 
 /* ---------------- Stockage ---------------- */
 const S={get(k,d){try{const v=localStorage.getItem('ial_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ial_'+k,JSON.stringify(v))}catch(e){}}};
@@ -348,8 +350,8 @@ function req(p,path,opt){
   return fetch(cf.url+'/proxy',{...opt,headers:{...headers,'X-Target':url,'X-Sync-Token':cf.code}});
 }
 async function call(p,msgs,onTok,ext){
-  const c=C(p.id),ac=new AbortController();let tm=0;
-  const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort('timeout'),WAIT_S*1000)};
+  const c=C(p.id),ac=new AbortController(),wait=p.cfai?150:WAIT_S;let tm=0;
+  const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort('timeout'),wait*1000)};
   const onExt=()=>ac.abort('stop');if(ext){if(ext.aborted)throw new Error('arrêté');ext.addEventListener('abort',onExt)}
   try{
     arm();
@@ -371,7 +373,7 @@ async function call(p,msgs,onTok,ext){
     if(!out)throw new Error('Réponse vide : '+seen.replace(/\s+/g,' ').slice(0,160));
     return out;
   }catch(e){
-    if(e.name==='AbortError'||ac.signal.aborted){if(ext&&ext.aborted){const er=new Error('arrêté');er.partial=true;throw er}throw new Error('pas de réponse après '+WAIT_S+' s')}
+    if(e.name==='AbortError'||ac.signal.aborted){if(ext&&ext.aborted){const er=new Error('arrêté');er.partial=true;throw er}throw new Error('pas de réponse après '+wait+' s')}
     throw e;
   }finally{clearTimeout(tm);if(ext)ext.removeEventListener('abort',onExt)}
 }
@@ -385,20 +387,28 @@ function systemPrompt(withMem){
   if(withMem&&mem.length)s+='\nCe que tu sais sur l’utilisateur (confidentiel) :\n- '+mem.map(x=>mask(x,false).text).join('\n- ');
   return s;
 }
-function apiMsg(m){
+function apiMsg(m,cap,cut){
   if(m.role!=='user'||!m.att||!m.att.length)return {role:m.role,content:m.content};
   let text=m.content;const imgs=[];
-  for(const a of m.att){if(a.type==='text')text+=`\n\n[Fichier joint : ${a.name}]\n\`\`\`\n${a.text}\n\`\`\``;else if(a.type==='image'&&a.data)imgs.push({type:'image_url',image_url:{url:a.data}})}
+  for(const a of m.att){
+    if(a.type==='text'){let t=a.text;if(cap&&t.length>cap){t=t.slice(0,cap)+`\n[… fichier raccourci pour cette IA : ${cap.toLocaleString('fr-FR')} caractères sur ${a.text.length.toLocaleString('fr-FR')}]`;if(cut)cut.v=true}
+      text+=`\n\n[Fichier joint : ${a.name}]\n\`\`\`\n${t}\n\`\`\``}
+    else if(a.type==='image'&&a.data)imgs.push({type:'image_url',image_url:{url:a.data}})}
   return imgs.length?{role:'user',content:[{type:'text',text:text||'Décris cette image.'},...imgs]}:{role:'user',content:text};
 }
 function buildMsgs(c,p,web){
   const trust=trusted(p),full=!trust&&S.get('maskOn',true);let masked=0;
   const clean=t=>{const r=mask(t,full);masked+=r.n;return r.text};
-  const hist=c.msgs.filter(m=>!m.err&&m.content!=='…');const out=[];let size=0;
-  for(let i=hist.length-1;i>=0;i--){const a=apiMsg(hist[i]);const len=JSON.stringify(a.content).length;if(out.length&&size+len>MAX_CTX)break;size+=len;out.unshift(a)}
+  const hist=c.msgs.filter(m=>!m.err&&m.content!=='…');const out=[];let size=0;const cut={v:false};
+  const sys=systemPrompt(trust),budget=CTX[p.id]||60000;
+  if(web&&web.length>budget/3)web=web.slice(0,Math.floor(budget/3));
+  const avail=Math.max(4000,budget-sys.length-(web?web.length:0)-800);
+  for(let i=hist.length-1;i>=0;i--){const m=hist[i];let cap=1500;
+    if(i===hist.length-1&&m.att){const n=m.att.filter(a=>a.type==='text').length||1;cap=Math.max(1000,Math.floor((avail-m.content.length-200*n)/n))}
+    const a=apiMsg(m,cap,cut);const len=JSON.stringify(a.content).length;if(out.length&&size+len>Math.min(MAX_CTX*4,avail))break;size+=len;out.unshift(a)}
   for(const m of out){if(typeof m.content==='string')m.content=clean(m.content);else for(const part of m.content)if(part.type==='text')part.text=clean(part.text)}
   if(web&&out.length){const last=out[out.length-1];const add='\n\n---\n'+web;if(typeof last.content==='string')last.content+=add;else last.content[0].text+=add}
-  return {msgs:[{role:'system',content:systemPrompt(trust)},...out],masked,trust};
+  return {msgs:[{role:'system',content:sys},...out],masked,trust,cut:cut.v};
 }
 function routeOrder(hasImg){
   const r=ready(),mode=$('prov').value,byId=id=>r.find(p=>p.id===id);
@@ -451,7 +461,7 @@ async function send(text,regen){
       ans.content='…';ans.err=false;
       const b=buildMsgs({msgs:c.msgs.slice(0,-1)},p,web);
       ans.content=await call(p,b.msgs,t=>{ans.content=t;const e=el();if(e){e.innerHTML=md(t);$('log').scrollTop=1e9}},stopper.signal);
-      ans.via=[p.n+' · '+C(p.id).model+(errs.length?' (après '+errs.length+' échec·s)':''),b.trust?'🔒 confiance':'',b.masked?'🛡 '+b.masked+' info'+(b.masked>1?'s':'')+' masquée'+(b.masked>1?'s':''):'',webNote].filter(Boolean).join(' · ');errs.length=0;break;
+      ans.via=[p.n+' · '+C(p.id).model+(errs.length?' (après '+errs.length+' échec·s)':''),b.trust?'🔒 confiance':'',b.masked?'🛡 '+b.masked+' info'+(b.masked>1?'s':'')+' masquée'+(b.masked>1?'s':''):'',b.cut?'✂ fichier raccourci pour cette IA':'',webNote].filter(Boolean).join(' · ');errs.length=0;break;
     }catch(e){
       if(e.partial||stopper.signal.aborted){ans.via='Arrêté';if(ans.content==='…')ans.content='(arrêté)';errs.length=0;break}
       errs.push(p.n+' : '+(/Failed to fetch|Load failed|NetworkError/.test(e.message)?'bloqué par le navigateur ou hors ligne':e.message));
@@ -463,7 +473,7 @@ async function send(text,regen){
 function setSend(){$('send').textContent=busy?'Stop':'Envoyer';$('send').classList.toggle('pri',!busy)}
 
 /* ---------------- Pièces jointes ---------------- */
-function renderAtt(){$('att').innerHTML=pending.map((a,i)=>`<span class="chip">${a.type==='image'?'🖼':'📄'} ${esc(a.name)} <button type="button" data-rm="${i}" aria-label="Retirer">✕</button></span>`).join('')}
+function renderAtt(){$('att').innerHTML=pending.map((a,i)=>`<span class="chip">${a.type==='image'?'🖼':'📄'} ${esc(a.name)}${a.type==='text'?' ('+a.text.length.toLocaleString('fr-FR')+' car.)':''} <button type="button" data-rm="${i}" aria-label="Retirer">✕</button></span>`).join('')}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('chargement impossible : '+src));document.head.appendChild(s)})}
 async function imgToData(file){
   const url=URL.createObjectURL(file);
@@ -482,10 +492,15 @@ async function addFiles(files){
     try{
       if(f.type.startsWith('image/'))pending.push({type:'image',name:f.name,data:await imgToData(f)});
       else if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))pending.push({type:'text',name:f.name,text:(await pdfText(f)).slice(0,MAX_FILE_CHARS)});
-      else pending.push({type:'text',name:f.name,text:(await f.text()).slice(0,MAX_FILE_CHARS)});
+      else if(/\.docx$/i.test(f.name)){const fs=await unzipFind(f,/^word\/document\.xml$/);if(!fs.length)throw new Error('document Word illisible');pending.push({type:'text',name:f.name,text:docxText(fs[0].text).slice(0,MAX_FILE_CHARS)})}
+      else{const t=await f.text();if(/\u0000/.test(t.slice(0,4000))||(t.slice(0,4000).match(/\uFFFD/g)||[]).length>20)throw new Error('format non pris en charge. Enregistre-le en PDF, .docx ou .txt');pending.push({type:'text',name:f.name,text:t.slice(0,MAX_FILE_CHARS)})}
     }catch(e){alertSt('Fichier « '+f.name+' » illisible : '+e.message)}
   }
   renderAtt();
+}
+function docxText(xml){
+  return xml.replace(/<w:tab\/>/g,'\t').replace(/<w:br[^>]*\/>/g,'\n').replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,'')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').replace(/\n{3,}/g,'\n\n').trim();
 }
 function alertSt(t){const c=current();c.msgs.push({role:'assistant',content:t,err:true,t:Date.now()});renderLog()}
 
