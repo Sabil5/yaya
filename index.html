@@ -145,12 +145,13 @@ textarea.full{width:100%}
     <label for="cfurl" style="font-size:14px">Adresse du relais</label>
     <div class="row"><input id="cfurl" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://yaya-relais.xxx.workers.dev"></div>
     <label for="cfcode" style="font-size:14px;display:block;margin-top:8px">Code de synchro</label>
-    <div class="row"><input id="cfcode" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Le même sur tous tes appareils"><button id="cfgen" type="button">Générer</button></div>
+    <div class="row"><input id="cfcode" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Le même sur tous tes appareils"><button type="button" data-eye="cfcode" aria-label="Afficher le code">👁</button><button type="button" id="cfcopy">Copier</button><button id="cfgen" type="button">Générer</button></div>
     <label for="cfpass" style="font-size:14px;display:block;margin-top:8px">Phrase secrète de chiffrement (recommandée)</label>
-    <div class="row"><input id="cfpass" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Jamais envoyée : à taper sur chaque appareil"></div>
+    <div class="row"><input id="cfpass" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Jamais envoyée : à taper sur chaque appareil"><button type="button" data-eye="cfpass" aria-label="Afficher la phrase">👁</button></div>
     <p style="margin:4px 0 0">Tes conversations sont chiffrées avant de partir vers Cloudflare. Avec une phrase secrète, même Cloudflare ne peut pas les lire. Sans elle, le code de synchro sert de clé.</p>
     <label class="lab" style="margin-top:8px"><input type="checkbox" id="cfkeys"> Synchroniser aussi mes clés API (chiffrées)</label>
     <div class="row"><button id="cftest" type="button">Tester le relais</button><button id="cfsync" type="button">Synchroniser maintenant</button></div>
+    <div class="row"><button id="cfreset" type="button">Remplacer le cloud par cet appareil</button></div>
     <div class="st" id="cfst"></div>
   </div>
 
@@ -284,8 +285,8 @@ let keyCache={pass:null,key:null};
 const enc=new TextEncoder();
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)}
 function unb64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-async function cryptoKey(){
-  const pass=cf.pass||cf.code;if(keyCache.pass===pass)return keyCache.key;
+async function cryptoKey(alt){
+  const pass=alt?cf.code:(cf.pass||cf.code);if(keyCache.pass===pass)return keyCache.key;
   const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('yaya-sync-v2'),iterations:210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   keyCache={pass,key};return key;
@@ -298,8 +299,11 @@ async function seal(str){
   return JSON.stringify({enc:2,z,iv:b64(iv),data:b64(ct)});
 }
 async function unseal(o){
-  let pt;try{pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},await cryptoKey(),unb64(o.data)))}
-  catch(e){throw new Error('déchiffrement impossible : la phrase secrète (ou le code) n’est pas la même sur tes appareils')}
+  let pt;const tryKey=async alt=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},await cryptoKey(alt),unb64(o.data)));
+  try{pt=await tryKey(false)}catch(e){
+    if(cf.pass){try{pt=await tryKey(true)}catch(e2){}}
+    keyCache={pass:null,key:null};
+    if(!pt)throw new Error('la copie du cloud a été chiffrée avec une autre phrase secrète. Vérifie la phrase (mêmes majuscules et espaces). Si cet appareil contient toutes tes conversations, appuie sur « Remplacer le cloud par cet appareil ».')}
   if(o.z)pt=await gz(pt,0);return JSON.parse(new TextDecoder().decode(pt));
 }
 function decorate(el){
@@ -597,6 +601,13 @@ async function syncReq(method,body){
   if(!r.ok){let t='';try{t=(await r.json()).error||''}catch(e){}throw new Error(t||'HTTP '+r.status)}return r.json();
 }
 let syncing=false;
+async function pushOnly(){
+  if(!cf.url||!cf.code){cfSt('✗ Remplis l’adresse du relais et le code de synchro.');return}
+  syncing=true;cfSt('Envoi…');
+  try{const all=convs.filter(c=>c.msgs.length).map(stripForSync);await syncReq('PUT',await seal(JSON.stringify({v2:1,settings:settingsObj(),convs:all,tomb})));
+    cfSt('✓ Le cloud contient maintenant les données de cet appareil, chiffrées'+(cf.pass?' avec ta phrase secrète':'')+'. Sur ton autre appareil, mets la même phrase puis « Synchroniser maintenant ».')}
+  catch(e){cfSt('✗ Envoi impossible : '+e.message)}finally{syncing=false}
+}
 async function syncNow(manual){
   if(!cf.url||!cf.code){if(manual)cfSt('✗ Remplis l’adresse du relais et le code de synchro.');return}
   if(syncing||busy){if(!busy)return;schedulePush();return}
@@ -613,7 +624,7 @@ async function syncNow(manual){
     await syncReq('PUT',body);
     cfSt('✓ Synchronisé et chiffré'+(cf.pass?' avec ta phrase secrète':'')+' ('+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+')'+note);
   }catch(e){cfSt('✗ Synchronisation impossible : '+e.message)}
-  finally{syncing=false}
+  finally{syncing=false;keyCache=keyCache.pass===(cf.pass||cf.code)?keyCache:{pass:null,key:null}}
 }
 async function cfTest(){
   if(!cf.url){cfSt('✗ Colle d’abord l’adresse de ton relais.');return}
@@ -706,6 +717,9 @@ $('cfkeys').onchange=()=>{cfSave();touchSettings()};
 $('cfgen').onclick=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);$('cfcode').value=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');$('cfcode').type='text';cfSave();cfSt('Code généré. Copie-le : il faut le coller dans Cloudflare (secret SYNC_TOKEN) et sur ton autre appareil.')};
 $('cftest').onclick=()=>{cfSave();cfTest()};
 $('cfsync').onclick=()=>{cfSave();syncNow(true)};
+$('cfreset').onclick=()=>{const b=$('cfreset');if(b.dataset.c){delete b.dataset.c;b.textContent='Remplacer le cloud par cet appareil';cfSave();pushOnly()}else{b.dataset.c=1;b.textContent='Sûr ? La copie du cloud sera remplacée. Appuie encore';setTimeout(()=>{if(b.dataset.c){delete b.dataset.c;b.textContent='Remplacer le cloud par cet appareil'}},5000)}};
+$('cfcopy').onclick=()=>copy($('cfcode').value,$('cfcopy'));
+$('keys').addEventListener('click',e=>{const b=e.target.closest('[data-eye]');if(!b)return;const i=$(b.dataset.eye);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁':'🙈'});
 $('impGpt').onclick=()=>{impKind='gpt';$('impfile').click()};
 $('impClaude').onclick=()=>{impKind='claude';$('impfile').click()};
 $('bkImport').onclick=()=>{impKind='backup';$('impfile').click()};
