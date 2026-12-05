@@ -914,6 +914,16 @@ function applySettings(s,force){
   for(const p of P){const c=C(p.id);if(s.models&&s.models[p.id])c.model=s.models[p.id];if(s.keys&&s.keys[p.id])c.key=s.keys[p.id];if(s.off)c.off=!!s.off[p.id];if(s.tr&&s.tr[p.id]!==undefined)c.tr=!!s.tr[p.id]}
   S.set('cfg',cfg);if(s.t)S.set('t',s.t);applying=false;renderProv();if($('keys').classList.contains('on'))renderKeys();return true;
 }
+// Même si les réglages du cloud sont plus anciens, une clé (ou un modèle) du cloud remplit toujours une case vide ici.
+function fillMissingKeys(s){
+  if(!s)return 0;let n=0;
+  if(Array.isArray(s.custom)&&s.custom.length&&!S.get('custom',[]).length)setCustom(s.custom);
+  for(const p of P){const c=C(p.id);
+    if(s.keys&&s.keys[p.id]&&!c.key){c.key=s.keys[p.id];n++}
+    if(s.models&&s.models[p.id]&&!c.model)c.model=s.models[p.id]}
+  if(n){S.set('cfg',cfg);renderProv();if($('keys').classList.contains('on'))renderKeys()}
+  return n;
+}
 function touchSettings(){if(applying)return;S.set('t',Date.now());schedulePush()}
 function schedulePush(){clearTimeout(pushT);if(cf.url&&cf.code)pushT=setTimeout(()=>syncNow(false),4000)}
 function stripForSync(c){return {...c,msgs:c.msgs.map(m=>m.att?{...m,att:m.att.map(a=>a.type==='image'?{type:'image',name:a.name}:a)}:m)}}
@@ -948,14 +958,16 @@ async function syncNow(manual){
     let d=await syncReq('GET');
     if(d&&d.enc)d=await unseal(d);
     if(d&&!d.v2&&Array.isArray(d.hist)){d={v2:1,settings:{...d,t:d.t,mem:undefined},convs:d.hist.length?[{id:'ancienne',title:'Conversation (version 1)',created:d.t||Date.now(),updated:d.t||Date.now(),msgs:d.hist}]:[],tomb:{}}}
-    const ch1=d?mergeConvs(d.convs,d.tomb):false;const ch2=d?applySettings(d.settings,false):false;if(d&&d.kb)mergeKb(d.kb);else if(d)mergeKb([]);
+    const ch1=d?mergeConvs(d.convs,d.tomb):false;const ch2=d?applySettings(d.settings,false):false;
+    const gotKeys=d?fillMissingKeys(d.settings):0;
+    if(gotKeys&&!cf.keys){cf.keys=true;$('cfkeys').checked=true;S.set('cf',{url:cf.url,code:cf.code,keys:true})}if(d&&d.kb)mergeKb(d.kb);else if(d)mergeKb([]);
     if(ch1||ch2){renderList();renderLog()}
     let all=convs.filter(c=>c.msgs.length).map(stripForSync);
     let body=await seal(JSON.stringify({v2:1,settings:settingsObj(),convs:all,tomb,kb:kbDocs}));let note='';
     if(body.length>18e6){all=all.filter(c=>!c.src);body=await seal(JSON.stringify({v2:1,settings:settingsObj(),convs:all,tomb,kb:kbDocs}));note=' (conversations importées non synchronisées : trop volumineuses)'}
     if(body.length>18e6){body=await seal(JSON.stringify({v2:1,settings:settingsObj(),convs:all,tomb}));note+=' (base de connaissances trop volumineuse pour la synchro)'}
     await syncReq('PUT',body);
-    cfSt('✓ Synchronisé et chiffré'+(cf.pass?' avec ta phrase secrète':'')+' ('+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+')'+note);
+    cfSt('✓ Synchronisé et chiffré'+(cf.pass?' avec ta phrase secrète':'')+' ('+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+')'+note+(gotKeys?' · 🔑 '+gotKeys+' clé'+(gotKeys>1?'s':'')+' récupérée'+(gotKeys>1?'s':'')+' du cloud':'')+(d&&d.settings&&!d.settings.keys?' · Aucune clé API dans le cloud : coche « Synchroniser aussi mes clés API » sur l’appareil qui les a, puis synchronise-le.':''));
   }catch(e){cfSt('✗ Synchronisation impossible : '+e.message)}
   finally{syncing=false;keyCache=keyCache.pass===(cf.pass||cf.code)?keyCache:{pass:null,key:null}}
 }
