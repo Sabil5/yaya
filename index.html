@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="YaYa">
 <meta name="theme-color" content="#0f1b2d">
 <!-- Sécurité : la page ne peut envoyer des données qu'à ces adresses. Si ton relais change d'adresse, remplace-la ici. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; worker-src blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://yaya-performance.yaya-performance.workers.dev https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.cohere.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://gen.pollinations.ai https://api.z.ai https://api.sambanova.ai https://models.github.ai https://integrate.api.nvidia.com https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; worker-src blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://yaya-performance.yaya-performance.workers.dev https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.cohere.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://gen.pollinations.ai https://api.z.ai https://api.sambanova.ai https://models.github.ai https://integrate.api.nvidia.com https://models.dev https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -176,6 +176,19 @@ textarea.full{width:100%}
     <div class="st" id="impst"></div>
   </div>
 
+  <div class="p">
+    <h3>🔎 Ajouter une API</h3>
+    <p>Cherche parmi plus de 300 fournisseurs d’IA (catalogue public models.dev, mis à jour chaque semaine), puis appuie sur « Ajouter ». Tu colles ensuite ta clé dans sa carte, plus bas. Les API ajoutées passent par ton relais Cloudflare (version 2.2).</p>
+    <div class="row"><input id="catq" type="search" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ex. : Arkane, DeepSeek, Together, Scaleway…" aria-label="Chercher une API"><button type="button" id="catreload">↻ Catalogue</button></div>
+    <div id="catres" style="margin-top:8px"></div>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:14px">Ajouter une API à la main (compatible OpenAI)</summary>
+      <div class="row"><input id="cusn" placeholder="Nom (ex. Mon API)"></div>
+      <div class="row"><input id="cusu" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Adresse de l’API (ex. https://api.exemple.com/v1)"></div>
+      <div class="row"><input id="cusm" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Modèle (facultatif : « Modèles » le trouvera)"><button type="button" id="cusadd" class="pri">Ajouter</button></div>
+    </details>
+    <div class="st" id="catst"></div>
+  </div>
+
   <h3 style="margin:18px 0 0">Fournisseurs d’IA</h3>
   <p style="color:var(--mut);font-size:14px;margin:4px 0">Les noms de modèles changent souvent : le bouton « Modèles » liste ceux qui sont disponibles.</p>
   <div id="plist"></div>
@@ -194,6 +207,7 @@ const P=[
  {id:'lora',n:'YaYa entraînée (ton modèle)',u:'',m:'@cf/mistral/mistral-7b-instruct-v0.2-lora',k:'https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/',d:'Ton propre modèle, entraîné gratuitement sur Kaggle puis envoyé sur ton compte Cloudflare. Écris ci-dessous le nom que tu lui as donné (par exemple yaya-v1).',cfai:1,lora:1,tr:1,pay:1},
  {id:'cfai',n:'Cloudflare Workers AI',u:'',m:'@cf/zai-org/glm-4.7-flash',k:'https://developers.cloudflare.com/workers-ai/models/',d:'Sans clé, sur ton compte : 10 000 neurones gratuits par jour. Ne conserve pas et n’entraîne pas sur tes messages.',nk:1,cfai:1,tr:1},
  {id:'nvidia',n:'NVIDIA NIM',u:'https://integrate.api.nvidia.com/v1',m:'mistralai/mistral-large-4-1t-a52b',k:'https://build.nvidia.com',d:'Gratuit, via ton relais. Grand catalogue, dont de très gros modèles.',r:1},
+ {id:'arkane',n:'Arkane Cloud (FR)',u:'https://console.arkanecloud.com/api/v1',m:'',k:'https://console.arkanecloud.com',d:'Hébergeur français de modèles open source (Llama, Mistral, Qwen…), compatible OpenAI. Colle ta clé, puis « Modèles » choisit un modèle. Passe par ton relais.',r:1},
  {id:'sambanova',n:'SambaNova',u:'https://api.sambanova.ai/v1',m:'gpt-oss-120b',k:'https://cloud.sambanova.ai/apis',d:'Payant : demande maintenant un moyen de paiement.',r:1,pay:1},
  {id:'github',n:'GitHub Models',u:'https://models.github.ai/inference',m:'openai/gpt-4.1-mini',k:'https://github.com/settings/personal-access-tokens',d:'Ne répond pas correctement, même via le relais.',r:1,pay:1,hd:{'Accept':'application/vnd.github+json'},ml:'https://models.github.ai/catalog/models'},
  {id:'pollinations',n:'Pollinations',u:'https://gen.pollinations.ai/v1',m:'openai',k:'https://enter.pollinations.ai',d:'Payant : fonctionne avec des crédits.',pay:1},
@@ -201,6 +215,9 @@ const P=[
  {id:'cerebras',n:'Cerebras',u:'https://api.cerebras.ai/v1',m:'qwen-3.8-27b',k:'https://cloud.cerebras.ai',d:'Demande une carte bancaire (5 $ de crédits offerts).',pay:1},
  {id:'hf',n:'Hugging Face',u:'https://router.huggingface.co/v1',m:'openai/gpt-oss-120b',k:'https://huggingface.co/settings/tokens',d:'Demande des crédits prépayés ou l’abonnement PRO.',pay:1}
 ];
+// API ajoutées par toi depuis le catalogue (ou à la main) : elles passent toujours par le relais.
+const addCustomToP=list=>{for(const x of list||[])if(x&&x.id&&/^https:\/\//.test(x.u||'')&&!P.some(p=>p.id===x.id))P.push({id:x.id,n:x.n,u:x.u,m:x.m||'',k:x.k||x.u,d:x.d||'API ajoutée depuis le catalogue.',r:1,custom:1})};
+addCustomToP(JSON.parse(localStorage.getItem('ial_custom')||'[]'));
 const ORDER={
   fast:['gemini','groq','cfai','cohere','openrouter','zai','nvidia'],
   smart:['nvidia','groq','gemini','zai','cohere','openrouter','cfai'],
@@ -232,7 +249,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const C=id=>{if(cfg[id])return cfg[id];const p=P.find(x=>x.id===id);return cfg[id]={key:'',model:p.m,off:!!p.pay}};
 const trusted=p=>{const c=C(p.id);return c.tr===undefined?!!p.tr:!!c.tr};
 const relayFor=p=>p.r&&cf.url;
-const ready=()=>P.filter(p=>{const c=C(p.id);return !c.off&&(c.key||p.nk)&&(!(p.r||p.cfai)||(cf.url&&cf.code))});
+const ready=()=>P.filter(p=>{const c=C(p.id);return !c.off&&c.model&&(c.key||p.nk)&&(!(p.r||p.cfai)||(cf.url&&cf.code))});
 const fmtDate=t=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:d.getFullYear()===n.getFullYear()?undefined:'numeric'})};
 
 /* ---------------- Mise en forme (faite maison : tout est échappé, seuls les liens http(s) sont permis) ---------------- */
@@ -884,7 +901,7 @@ let pushT=0,applying=false;
 const cfSt=t=>{$('cfst').textContent=t};
 function settingsObj(){const models={},off={},keys={};for(const p of P){const c=C(p.id);models[p.id]=c.model;if(c.off)off[p.id]=1;if(c.key)keys[p.id]=c.key}
   const tr={};for(const p of P){const c=C(p.id);if(c.tr!==undefined)tr[p.id]=c.tr?1:0}
-  const s={t:S.get('t',0),sys:S.get('sys',''),mem:S.get('mem',''),auto:S.get('auto',true),prov:S.get('prov','fast'),maskOn:S.get('maskOn',true),models,off,tr};if(cf.keys)s.keys=keys;return s}
+  const s={t:S.get('t',0),sys:S.get('sys',''),mem:S.get('mem',''),auto:S.get('auto',true),prov:S.get('prov','fast'),maskOn:S.get('maskOn',true),models,off,tr,custom:S.get('custom',[])};if(cf.keys)s.keys=keys;return s}
 function applySettings(s,force){
   if(!s||(!force&&!(s.t>S.get('t',0))))return false;
   applying=true;
@@ -893,6 +910,7 @@ function applySettings(s,force){
   if(typeof s.auto==='boolean'){S.set('auto',s.auto);$('auto').checked=s.auto}
   if(s.prov)S.set('prov',s.prov);
   if(typeof s.maskOn==='boolean'){S.set('maskOn',s.maskOn);$('maskOn').checked=s.maskOn}
+  if(Array.isArray(s.custom))setCustom(s.custom);
   for(const p of P){const c=C(p.id);if(s.models&&s.models[p.id])c.model=s.models[p.id];if(s.keys&&s.keys[p.id])c.key=s.keys[p.id];if(s.off)c.off=!!s.off[p.id];if(s.tr&&s.tr[p.id]!==undefined)c.tr=!!s.tr[p.id]}
   S.set('cfg',cfg);if(s.t)S.set('t',s.t);applying=false;renderProv();if($('keys').classList.contains('on'))renderKeys();return true;
 }
@@ -945,8 +963,9 @@ async function cfTest(){
   if(!cf.url){cfSt('✗ Colle d’abord l’adresse de ton relais.');return}
   cfSt('Test en cours…');
   try{const r=await fetch(cf.url+'/');const j=await r.json();if(!j.ok)throw new Error('réponse inattendue');
-    if(!['2.0','2.1'].includes(j.version)){cfSt('⚠ Relais en ancienne version : recolle le nouveau worker.js dans Cloudflare.');return}
-    cfSt((j.synchro?'✓ Relais '+j.version+' OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée (KV ou secret manquant).')+(j.workersAI?' Workers AI prêt.':' Workers AI : liaison AI absente.')+(j.recherche?' Recherche web prête.':' Recherche web : secret TAVILY_KEY absent.'))}
+    if(!['2.0','2.1','2.2'].includes(j.version)){cfSt('⚠ Relais en ancienne version : recolle le nouveau worker.js dans Cloudflare.');return}
+    cfVer22=j.version==='2.2';
+    cfSt((cfVer22?'':'⚠ Relais '+j.version+' : recolle worker.js 2.2 pour Arkane et les API ajoutées. ')+(j.synchro?'✓ Relais '+j.version+' OK, synchro prête.':'✓ Relais OK. Synchro pas encore configurée (KV ou secret manquant).')+(j.workersAI?' Workers AI prêt.':' Workers AI : liaison AI absente.')+(j.recherche?' Recherche web prête.':' Recherche web : secret TAVILY_KEY absent.'))}
   catch(e){cfSt('✗ Relais injoignable : vérifie l’adresse ('+e.message+')')}
 }
 function cfSave(){
@@ -954,6 +973,67 @@ function cfSave(){
   const pass=$('cfpass').value;S.set('cfpass_local',pass);
   cf={url:u,code:$('cfcode').value.trim(),keys:$('cfkeys').checked};S.set('cf',cf);cf.pass=pass;$('cfdot').classList.toggle('on',!!cf.url);renderProv();
 }
+
+/* ---------------- Catalogue d'API (models.dev) + API ajoutées ---------------- */
+// Fournisseurs que models.dev décrit sans adresse compatible OpenAI : on donne la bonne ici.
+const CAT_EXTRA=[
+ {id:'arkane',n:'Arkane Cloud (FR)',u:'https://console.arkanecloud.com/api/v1',doc:'https://arkanecloud.com/models-api/',ms:[],fr:[]},
+ {id:'openai',n:'OpenAI',u:'https://api.openai.com/v1',doc:'https://platform.openai.com/api-keys',ms:['gpt-4.1-mini'],fr:[]},
+ {id:'xai',n:'xAI (Grok)',u:'https://api.x.ai/v1',doc:'https://console.x.ai',ms:[],fr:[]},
+ {id:'deepinfra',n:'DeepInfra',u:'https://api.deepinfra.com/v1/openai',doc:'https://deepinfra.com/dash/api_keys',ms:[],fr:[]},
+ {id:'togetherai',n:'Together AI',u:'https://api.together.xyz/v1',doc:'https://api.together.ai/settings/api-keys',ms:[],fr:[]},
+ {id:'perplexity',n:'Perplexity',u:'https://api.perplexity.ai',doc:'https://www.perplexity.ai/settings/api',ms:['sonar'],fr:[]},
+ {id:'venice',n:'Venice AI',u:'https://api.venice.ai/api/v1',doc:'https://venice.ai/settings/api',ms:[],fr:[]},
+ {id:'anthropic',n:'Anthropic (Claude)',u:'https://api.anthropic.com/v1',doc:'https://console.anthropic.com/settings/keys',ms:[],fr:[]}
+];
+const CAT_SKIP=/anthropic|vertex|bedrock|azure|watsonx|sap-ai|gitlab|qvac|ai-gateway/;
+let catalog=null,catLoading=null;
+async function loadCatalog(force){
+  const cached=S.get('catalog',null);
+  if(!force&&cached&&cached.list&&Date.now()-cached.t<7*864e5)return catalog=cached.list;
+  if(catLoading)return catLoading;
+  catLoading=(async()=>{
+    try{
+      $('catst').textContent='Téléchargement du catalogue…';
+      const r=await fetch('https://models.dev/api.json');if(!r.ok)throw new Error('HTTP '+r.status);
+      const j=await r.json(),list=[];
+      for(const k in j){const p=j[k];if(!p||!p.api||!/^https:\/\//.test(p.api)||CAT_SKIP.test(p.npm||''))continue;
+        const ms=Object.values(p.models||{}).filter(m=>!m.modalities||(m.modalities.output||['text']).includes('text'));
+        list.push({id:p.id||k,n:p.name||k,u:p.api.replace(/\/+$/,''),doc:p.doc||'',ms:ms.map(m=>m.id).slice(0,80),fr:ms.filter(m=>m.cost&&!m.cost.input&&!m.cost.output).map(m=>m.id).slice(0,20)})}
+      for(const x of CAT_EXTRA)if(!list.some(l=>l.id===x.id))list.push(x);
+      list.sort((a,b)=>a.n.localeCompare(b.n,'fr'));
+      S.set('catalog',{t:Date.now(),list});$('catst').textContent='✓ Catalogue à jour : '+list.length+' fournisseurs.';return catalog=list;
+    }catch(e){$('catst').textContent='Catalogue en ligne indisponible ('+e.message+'). Liste réduite affichée.';return catalog=cached&&cached.list||CAT_EXTRA}
+    finally{catLoading=null}
+  })();
+  return catLoading;
+}
+function norm(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
+async function renderCatalog(){
+  const q=norm($('catq').value.trim()),el=$('catres');
+  if(!q){el.innerHTML='';return}
+  const list=await loadCatalog(false);
+  const score=x=>{const n=norm(x.n+' '+x.id);if(n.startsWith(q))return 4;if(n.includes(q))return 3;if(norm(x.u).includes(q))return 2;return x.ms.some(m=>norm(m).includes(q))?1:0};
+  const hits=list.map(x=>({x,s:score(x)})).filter(o=>o.s).sort((a,b)=>b.s-a.s||(b.x.fr.length-a.x.fr.length)).slice(0,25).map(o=>o.x);
+  el.innerHTML=hits.length?hits.map(x=>{const have=P.some(p=>p.id===x.id||p.id==='x_'+x.id||(p.u&&p.u.replace(/\/+$/,'')===x.u));
+    return `<div class="ci"><button type="button" tabindex="-1" style="flex:1;text-align:left;background:transparent;padding:6px 8px;display:flex;flex-direction:column;align-items:flex-start;min-height:44px"><span class="t">${esc(x.n)}${x.fr.length?' · 🆓 '+x.fr.length+' gratuit'+(x.fr.length>1?'s':''):''}</span><small>${esc(x.u)}${x.ms.length?' · '+x.ms.length+' modèles':''}</small></button>${have?'<span class="chip">✓ déjà là</span>':`<button type="button" class="pri" data-catadd="${esc(x.id)}">Ajouter</button>`}</div>`}).join('')
+    :'<p style="color:var(--mut);font-size:14px;margin:0">Aucun fournisseur trouvé. Tu peux l’ajouter à la main ci-dessous si tu connais son adresse.</p>';
+}
+function setCustom(list){
+  list=(list||[]).filter(x=>x&&x.id&&/^https:\/\//.test(x.u||''));S.set('custom',list);
+  for(let i=P.length-1;i>=0;i--)if(P[i].custom&&!list.some(x=>x.id===P[i].id))P.splice(i,1);
+  addCustomToP(list);
+}
+function addCustom(x){
+  const list=S.get('custom',[]);if(list.some(c=>c.id===x.id))return false;
+  list.push(x);setCustom(list);C(x.id).model=x.m||'';C(x.id).off=false;save();renderKeys();renderCatalog();
+  const card=$('st_'+x.id);if(card){card.textContent='✓ Ajouté. Colle ta clé ci-dessus, puis « Tester ».';card.closest('.p').scrollIntoView({behavior:'smooth',block:'center'})}
+  if(cf.url&&!cfVer22)cfTestQuiet();
+  return true;
+}
+function removeCustom(id){setCustom(S.get('custom',[]).filter(x=>x.id!==id));delete cfg[id];save();renderKeys();renderCatalog()}
+let cfVer22=false;
+async function cfTestQuiet(){try{const j=await (await fetch(cf.url+'/')).json();cfVer22=parseFloat(j.version)>=2.2;if(!cfVer22)$('catst').textContent='⚠ Ton relais est en version '+(j.version||'ancienne')+' : recolle le nouveau worker.js (2.2) dans Cloudflare pour que les API ajoutées répondent.'}catch(e){}}
 
 /* ---------------- Réglages : fournisseurs ---------------- */
 function renderProv(){
@@ -968,7 +1048,7 @@ function renderKeys(){
   <label class="lab"><input type="checkbox" data-tr="${p.id}" ${trusted(p)?'checked':''}> De confiance (reçoit ta mémoire et tes coordonnées)</label>
   ${p.lora?`<div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="Nom de ton modèle entraîné (ex. yaya-v1)" value="${esc(C(p.id).key)}" autocomplete="off"></div>`:''}
   ${p.cfai?'':`<div class="row"><input type="password" autocapitalize="off" autocorrect="off" spellcheck="false" data-k="${p.id}" placeholder="${p.nk?'Clé facultative':'Colle ta clé ici'}" value="${esc(C(p.id).key)}" autocomplete="off"></div>`}
-  <div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-m="${p.id}" value="${esc(C(p.id).model)}" aria-label="Modèle ${esc(p.n)}"><button type="button" data-t="${p.id}">Tester</button><button type="button" data-l="${p.id}">Modèles</button></div>
+  <div class="row"><input autocapitalize="off" autocorrect="off" spellcheck="false" data-m="${p.id}" value="${esc(C(p.id).model)}" placeholder="Modèle : appuie sur « Modèles »" aria-label="Modèle ${esc(p.n)}"><button type="button" data-t="${p.id}">Tester</button><button type="button" data-l="${p.id}">Modèles</button>${p.custom?`<button type="button" data-rmc="${p.id}" aria-label="Retirer cette API">🗑</button>`:''}</div>
   <div class="st" id="st_${p.id}"></div></div>`).join('');
 }
 function save(){S.set('cfg',cfg);renderProv();touchSettings()}
@@ -978,17 +1058,22 @@ async function test(id){
   if(p.r&&!(cf.url&&cf.code)){st.textContent='✗ Remplis d’abord l’adresse du relais et le code de synchro, en haut.';return}
   st.textContent='Test en cours…';
   if(p.lora&&!C(p.id).key){st.textContent='✗ Écris d’abord le nom de ton modèle entraîné.';return}
+  if(!C(p.id).model){await models(id,true);if(!C(p.id).model){st.textContent='✗ Aucun modèle choisi : appuie sur « Modèles » ou écris son nom.';return}st.textContent='Test en cours avec '+C(p.id).model+'…'}
   try{const t=await call(p,[{role:'user',content:'Réponds juste : OK'}],()=>{});st.textContent='✓ Fonctionne : '+t.slice(0,60)}
   catch(e){st.textContent='✗ '+e.message.slice(0,220)}
 }
-async function models(id){
+function pickModel(id,m){C(id).model=m;const inp=document.querySelector(`[data-m="${id}"]`);if(inp)inp.value=m;save()}
+async function models(id,auto){
   const p=P.find(x=>x.id===id),st=$('st_'+id);st.textContent='Chargement…';
   try{if((p.r||p.cfai)&&!cf.url)throw new Error('ajoute d’abord l’adresse de ton relais');
-    const r=await req(p,p.ml||'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok)throw new Error('HTTP '+r.status);
+    const r=await req(p,p.ml||'/models',{headers:{'Authorization':'Bearer '+C(id).key}});if(!r.ok){let t='';try{t=(await r.text()).slice(0,120)}catch(e){}throw new Error('HTTP '+r.status+' '+t)}
     const j=await r.json();let ids=(Array.isArray(j)?j:(j.data||j.models||[])).map(m=>m.id||m.name).filter(Boolean);
     if(id==='openrouter'){const f=ids.filter(x=>x.endsWith(':free'));if(f.length)ids=f}
-    st.textContent=ids.length?'Disponibles : '+ids.slice(0,60).join(', '):'Aucun modèle listé';}
-  catch(e){st.textContent='Liste indisponible ('+e.message+') — consulte la doc du fournisseur.'}
+    ids=ids.filter(x=>!/embed|whisper|tts|rerank|moderation|dall-e|image|audio|guard/i.test(x)).concat(ids.filter(x=>/embed|whisper|tts|rerank|moderation|dall-e|image|audio|guard/i.test(x)));
+    if(!ids.length){st.textContent='Aucun modèle listé';return}
+    if(auto||!C(id).model){const cat=(catalog||S.get('catalog',{}).list||[]).find(x=>'x_'+x.id===id||x.id===id);const free=cat&&cat.fr.find(f=>ids.includes(f));pickModel(id,free||ids[0])}
+    st.innerHTML='Choisis un modèle (actuel : <b>'+esc(C(id).model)+'</b>) :<div class="att">'+ids.slice(0,80).map(m=>`<button type="button" class="chip" style="min-height:32px" data-pick="${esc(id)}" data-mod="${esc(m)}">${esc(m)}</button>`).join('')+'</div>';}
+  catch(e){st.textContent='Liste indisponible ('+e.message+') — écris le nom du modèle à la main (voir la doc du fournisseur).'}
 }
 function openKeys(){renderKeys();$('keys').classList.add('on')}
 
@@ -1020,7 +1105,17 @@ $('openKeys').onclick=openKeys;
 $('closeKeys').onclick=()=>{$('keys').classList.remove('on');renderProv();renderLog()};
 $('plist').addEventListener('change',e=>{const t=e.target;if(t.dataset.tr){C(t.dataset.tr).tr=t.checked;save();return}if(t.dataset.on){const p=P.find(x=>x.id===t.dataset.on),c=C(p.id);c.off=!t.checked;t.closest('.p').querySelector('.dot').classList.toggle('on',!c.off&&!!(c.key||p.nk));save()}});
 $('plist').addEventListener('input',e=>{const t=e.target;if(t.dataset.k){const p=P.find(x=>x.id===t.dataset.k);C(p.id).key=t.value.trim();t.closest('.p').querySelector('.dot').classList.toggle('on',!C(p.id).off&&!!(t.value.trim()||p.nk))}if(t.dataset.m)C(t.dataset.m).model=t.value.trim();save()});
-$('plist').addEventListener('click',e=>{const b=e.target;if(b.dataset.t)test(b.dataset.t);if(b.dataset.l)models(b.dataset.l)});
+$('plist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)test(b.dataset.t);if(b.dataset.l)models(b.dataset.l);
+  if(b.dataset.pick){pickModel(b.dataset.pick,b.dataset.mod);const st=$('st_'+b.dataset.pick);if(st)st.textContent='✓ Modèle choisi : '+b.dataset.mod+'. Appuie sur « Tester ».'}
+  if(b.dataset.rmc){if(b.dataset.c)removeCustom(b.dataset.rmc);else{b.dataset.c=1;b.textContent='Sûr ?';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='🗑'}},3000)}}});
+let catT=0;$('catq').addEventListener('input',()=>{clearTimeout(catT);catT=setTimeout(renderCatalog,200)});
+$('catreload').onclick=async()=>{await loadCatalog(true);renderCatalog()};
+$('catres').onclick=async e=>{const b=e.target.closest('[data-catadd]');if(!b)return;const x=(await loadCatalog(false)).find(c=>c.id===b.dataset.catadd);if(!x)return;
+  addCustom({id:'x_'+x.id,n:x.n,u:x.u,m:x.fr[0]||x.ms[0]||'',k:x.doc||x.u,d:(x.ms.length?x.ms.length+' modèles':'API compatible OpenAI')+(x.fr.length?', dont '+x.fr.length+' gratuits':'')+'. Ajoutée depuis le catalogue. Passe par ton relais.'});$('catst').textContent='✓ « '+x.n+' » ajouté en bas de la liste des fournisseurs.'};
+$('cusadd').onclick=()=>{let u=$('cusu').value.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');const n=$('cusn').value.trim()||u.replace(/^https:\/\//,'').split('/')[0];
+  if(!/^https:\/\/[^\s/]+\.[^\s/]+/.test(u)){$('catst').textContent='✗ L’adresse doit commencer par https:// (ex. https://api.exemple.com/v1).';return}
+  const id='x_'+norm(n).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)+'-'+uid().slice(-4);
+  addCustom({id,n,u,m:$('cusm').value.trim(),k:u,d:'API ajoutée à la main. Passe par ton relais.'});$('cusn').value=$('cusu').value=$('cusm').value='';$('catst').textContent='✓ « '+n+' » ajouté en bas de la liste des fournisseurs.'};
 $('wipe').onclick=()=>{if($('wipe').dataset.c){for(const id in cfg)cfg[id].key='';save();renderKeys();$('wipe').textContent='Effacer toutes les clés';delete $('wipe').dataset.c}else{$('wipe').dataset.c=1;$('wipe').textContent='Appuie encore pour confirmer'}};
 $('prov').onchange=()=>{S.set('prov',$('prov').value);touchSettings()};
 $('auto').checked=S.get('auto',true);$('auto').onchange=()=>{S.set('auto',$('auto').checked);touchSettings()};
